@@ -17,15 +17,21 @@ export abstract class World {
   /** Everything on the playfield lives here, in playfield units. */
   field = new THREE.Group();
   t = 0;
+  /** Playfield size, matching the game's w and h. */
+  gw: number = W; gh: number = H;
   protected bits: Bit[] = []; protected debris!: Swarm; private bitAt = 0;
   private shot: Shot = 'intro'; private k = 1; private from = new THREE.Vector3(); private fromLook = new THREE.Vector3(); private look = new THREE.Vector3(); private dur = 1;
-  private yaw = 0; private pitch = 0; private playPos = new THREE.Vector3(); private playLook = new THREE.Vector3(); side = 0; private slide = 1; private shake = 0;
+  private yaw = 0; private pitch = 0; protected playPos = new THREE.Vector3(); protected playLook = new THREE.Vector3(); side = 0; private slide = 1; private shake = 0;
   /** true: a board you look down on. false: an upright screen. */
   abstract flat: boolean;
   /** View direction from the board toward the camera while playing. */
   abstract view: [number, number, number];
   abstract menu: { pos: [number, number, number]; look: [number, number, number] };
   abstract intro: { pos: [number, number, number]; look: [number, number, number] };
+  /** A camera that follows the action. When set, it replaces the fixed play shot. */
+  protected chase: ((g: any, pos: THREE.Vector3, look: THREE.Vector3, dt: number) => void) | null = null;
+  /** Temporary look-around during play, in radians. Eases back to zero. */
+  peek = 0; peeking = false;
   bloom = 0.6; exposure = 1; margin = { x: 0.02, top: 0.03, bottom: 0.03 };
   /** Pixels the scene moves right and up to clear a menu panel. */
   lift = 0;
@@ -47,8 +53,8 @@ export abstract class World {
     this.stage.renderer.compile(this.scene, this.camera);
   }
   /** Game pixels to playfield units. h is height off the board. */
-  lx(x: number) { return (x - W / 2) / U; }
-  ly(y: number) { return (H / 2 - y) / U; }
+  lx(x: number) { return (x - this.gw / 2) / U; }
+  ly(y: number) { return (this.gh / 2 - y) / U; }
   protected put(o: THREE.Object3D, x: number, y: number, h = 0) { if (this.flat) o.position.set(this.lx(x), h, -this.ly(y)); else o.position.set(this.lx(x), this.ly(y), h); }
   private v = new THREE.Vector3();
   /** Game pixels to CSS pixels, for text drawn over the scene. */
@@ -61,8 +67,10 @@ export abstract class World {
   unproject(px: number, py: number): [number, number] {
     this.ray.setFromCamera(new THREE.Vector2((px / this.stage.canvas.clientWidth) * 2 - 1, 1 - (py / this.stage.canvas.clientHeight) * 2), this.camera);
     const r = this.ray.ray.clone().applyMatrix4(this.inv.copy(this.field.matrixWorld).invert()), o = r.origin, d = r.direction, k = this.flat ? -o.y / d.y : -o.z / d.z, x = o.x + d.x * k, y = this.flat ? -(o.z + d.z * k) : o.y + d.y * k;
-    return [x * U + W / 2, H / 2 - y * U];
+    return [x * U + this.gw / 2, this.gh / 2 - y * U];
   }
+  /** Called when the game or the screen shape changes. */
+  setView(g: any) { this.gw = g.w; this.gh = g.h; }
   /** Finds the nearest camera distance at which the whole playfield fits the screen. */
   reframe() {
     this.camera.aspect = this.stage.aspect; this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); this.field.updateMatrixWorld(true);
@@ -90,12 +98,13 @@ export abstract class World {
   }
   /** Colours for the end-of-game celebration. */
   party: string[] = ['#ffffff'];
-  celebrate() { for (let i = 0; i < 9; i++) this.burst(60 + Math.random() * (W - 120), 100 + Math.random() * 420, 16, this.party[i % this.party.length], 420, 1.8, 9); }
+  celebrate() { for (let i = 0; i < 9; i++) this.burst(60 + Math.random() * (this.gw - 120), 100 + Math.random() * (this.gh - 300), 16, this.party[i % this.party.length], 420, 1.8, 9); }
 
   private fog0: [number, number] | null = null;
   frame(g: any, dt: number) {
     this.t += dt; if (this.stage.fit()) this.reframe();
     if (this.k < 1) this.k = Math.min(1, this.k + dt / this.dur);
+    if (g && this.chase) this.chase(g, this.playPos, this.playLook, dt);
     const p = this.v, l = new THREE.Vector3(); this.goal(this.shot, p, l); const e = this.k < 0.5 ? 4 * this.k ** 3 : 1 - Math.pow(-2 * this.k + 2, 3) / 2;
     if (this.k < 1) { p.lerpVectors(this.from, p.clone(), e); l.lerpVectors(this.fromLook, l.clone(), e); } this.camera.position.copy(p); this.look.copy(l);
     this.shake = this.reduced ? 0 : g?.shake ?? 0; if (this.shake > 0) { const s = this.shake * 0.012; this.camera.position.x += (Math.random() - 0.5) * s; this.camera.position.y += (Math.random() - 0.5) * s; }

@@ -20,11 +20,13 @@ export const themeUnlocked = (id: string, p: Player, secret: boolean) => { const
 export interface Toast { id: number; kind: 'badge' | 'level' | 'challenge' | 'postcard' | 'info'; title: string; text: string; icon?: GameId | 'star' }
 interface State {
   player: Player; board: BoardEntry[]; settings: Settings; theme: string; secret: boolean; onboarded: boolean; tutorials: Partial<Record<GameId, boolean>>; difficulty: 0 | 1 | 2;
+  /** Chosen blade, bird, scene and so on, keyed by game and slot. */
+  picks: Record<string, string>;
   toasts: Toast[]; dialog: null | 'settings' | 'profile';
   record: (r: Result, legSeconds?: number) => Outcome;
   finishTour: (t: TourRecord) => void;
   boothEntry: (initials: string, total: number) => string;
-  set: (s: Partial<Pick<State, 'theme' | 'onboarded' | 'difficulty' | 'dialog' | 'secret'>>) => void;
+  set: (s: Partial<Pick<State, 'theme' | 'onboarded' | 'difficulty' | 'dialog' | 'secret' | 'picks'>>) => void;
   setSettings: (s: Partial<Settings>) => void;
   setProfile: (name: string, avatar: number) => void;
   sawTutorial: (g: GameId) => void;
@@ -48,13 +50,13 @@ export function mergeSave(saved: any, cur: State): State {
   if (!saved || typeof saved !== 'object') return cur;
   const base = newPlayer(saved.player?.id ?? cur.player.id), p = { ...base, ...(saved.player ?? {}) };
   p.games = Object.fromEntries(GAMES.map((g) => [g.id, { ...base.games[g.id], ...(saved.player?.games?.[g.id] ?? {}) }])) as Player['games'];
-  return { ...cur, ...saved, player: p, board: Array.isArray(saved.board) ? saved.board : [], settings: { ...settings0, ...(saved.settings ?? {}), keys: { ...DEFAULT_KEYS, ...(saved.settings?.keys ?? {}) } } };
+  return { ...cur, ...saved, picks: saved.picks ?? {}, player: p, board: Array.isArray(saved.board) ? saved.board : [], settings: { ...settings0, ...(saved.settings ?? {}), keys: { ...DEFAULT_KEYS, ...(saved.settings?.keys ?? {}) } } };
 }
 
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
-      player: newPlayer(uid()), board: [], settings: settings0, theme: 'midnight', secret: false, onboarded: false, tutorials: {}, difficulty: 1, toasts: [], dialog: null,
+      player: newPlayer(uid()), board: [], settings: settings0, theme: 'midnight', secret: false, onboarded: false, tutorials: {}, difficulty: 1, picks: {}, toasts: [], dialog: null,
       record: (r, legSeconds) => {
         const { player, out } = applyResult(get().player, r, new Date(r.at), legSeconds ? legPar(r.game, legSeconds) : undefined);
         const board = r.friendly || r.score <= 0 || r.tour ? get().board : addEntry(get().board, { id: uid(), player: player.id, name: player.name, avatar: player.avatar, board: r.game, score: r.score, norm: out.norm, at: r.at });
@@ -74,11 +76,11 @@ export const useStore = create<State>()(
       toast: (t) => set({ toasts: [...get().toasts, { ...t, id: toastId++ }].slice(-4) }),
       dropToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
       clearBooth: () => set({ board: get().board.filter((e) => e.board !== 'booth') }),
-      reset: () => set({ player: newPlayer(uid()), board: [], theme: 'midnight', secret: false, onboarded: false, tutorials: {} }),
+      reset: () => set({ player: newPlayer(uid()), board: [], theme: 'midnight', secret: false, onboarded: false, tutorials: {}, picks: {} }),
     }),
     {
       name: 'arcadia', version: 1, storage: createJSONStorage(() => safeStorage),
-      partialize: ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty }) => ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty }),
+      partialize: ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty, picks }) => ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty, picks }),
       merge: (s, c) => mergeSave(s, c as State),
     },
   ),

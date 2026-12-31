@@ -40,6 +40,8 @@ export class Swarm {
   }
   begin() { this.n = 0; }
   add(c: THREE.Color, x: number, y: number, z: number, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) { if (this.n >= this.max) return; this.mesh.setMatrixAt(this.n, place(x, y, z, sx, sy, sz, rx, ry, rz, _m)); this.mesh.setColorAt(this.n, c); this.n++; }
+  /** Same as add, with a ready quaternion. */
+  addQ(c: THREE.Color, x: number, y: number, z: number, q: THREE.Quaternion, sx: number, sy = sx, sz = sx) { if (this.n >= this.max) return; this.mesh.setMatrixAt(this.n, _m.compose(_p.set(x, y, z), q, _s.set(sx, sy, sz))); this.mesh.setColorAt(this.n, c); this.n++; }
   end() { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true; }
 }
 /** Turns a pixel sprite into a puffed-up voxel model, thicker toward the middle. */
@@ -81,3 +83,61 @@ export function streaks(n: number, box: [number, number, number], mid: [number, 
   const l = new THREE.LineSegments(g, m); l.frustumCulled = false; return l;
 }
 export const tick = (p: THREE.Points | THREE.LineSegments, t: number) => { (p.material as THREE.ShaderMaterial).uniforms.t.value = t; };
+
+/** Builds one mesh out of coloured primitives, so a whole character or prop is a single draw call. */
+export class Model {
+  private parts: THREE.BufferGeometry[] = [];
+  put(g: THREE.BufferGeometry, c: string | THREE.Color, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0, dark = 0) {
+    let q = g.index ? g.toNonIndexed() : g.clone(); q.applyMatrix4(place(x, y, z, sx, sy, sz, rx, ry, rz)); const n = q.attributes.position.count, a = new Float32Array(n * 3), k = typeof c === 'string' ? col(c) : c, P = q.attributes.position; q.computeBoundingBox(); const b = q.boundingBox!, h = Math.max(1e-3, b.max.y - b.min.y);
+    for (let i = 0; i < n; i++) { const s = 1 - dark * (1 - (P.getY(i) - b.min.y) / h); a[i * 3] = k.r * s; a[i * 3 + 1] = k.g * s; a[i * 3 + 2] = k.b * s; }
+    for (const name of Object.keys(q.attributes)) if (name !== 'position' && name !== 'normal') q.deleteAttribute(name); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.parts.push(q); g.dispose(); return this;
+  }
+  /** y is the underside. */
+  box(x: number, y: number, z: number, w: number, h: number, d: number, c: string, ry = 0, rx = 0, rz = 0, dark = 0) { return this.put(new THREE.BoxGeometry(1, 1, 1), c, x, y + h / 2, z, w, h, d, rx, ry, rz, dark); }
+  soft(x: number, y: number, z: number, w: number, h: number, d: number, c: string, r = 0.1, ry = 0, rx = 0, rz = 0) { return this.put(rounded(w, h, d, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), c, x, y + h / 2, z, 1, 1, 1, rx, ry, rz); }
+  ball(x: number, y: number, z: number, r: number, c: string, sy = 1, sz = 1, seg = 14, rx = 0, ry = 0, rz = 0, dark = 0) { return this.put(new THREE.SphereGeometry(1, seg, Math.max(6, (seg * 0.7) | 0)), c, x, y, z, r, r * sy, r * sz, rx, ry, rz, dark); }
+  cyl(x: number, y: number, z: number, r0: number, r1: number, h: number, c: string, seg = 10, rx = 0, ry = 0, rz = 0, dark = 0) { return this.put(new THREE.CylinderGeometry(r1, r0, h, seg), c, x, y + h / 2, z, 1, 1, 1, rx, ry, rz, dark); }
+  cone(x: number, y: number, z: number, r: number, h: number, c: string, seg = 8, rx = 0, ry = 0, rz = 0, dark = 0) { return this.put(new THREE.ConeGeometry(r, h, seg), c, x, y + h / 2, z, 1, 1, 1, rx, ry, rz, dark); }
+  /** Triangular roof running along z. */
+  roof(x: number, y: number, z: number, w: number, h: number, d: number, c: string, ry = 0) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return this.put(g, c, x, y, z, 1, 1, 1, 0, ry, 0); }
+  geo() { const g = merge(this.parts); this.parts.forEach((p) => p.dispose()); this.parts = []; return g; }
+  mesh(o: { rough?: number; metal?: number; glow?: number; flat?: boolean; opacity?: number; shadow?: boolean } = {}) { const m = new THREE.Mesh(this.geo(), paintMat(o)); m.castShadow = m.receiveShadow = o.shadow ?? true; return m; }
+}
+export const paintMat = (o: { rough?: number; metal?: number; glow?: number; flat?: boolean; opacity?: number } = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.72, metalness: o.metal ?? 0, flatShading: o.flat ?? false, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1 });
+export const glowMat = () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+
+/** A sky that can change colour every frame: three bands, a sun or moon with a halo, and stars. */
+export class Sky {
+  readonly u = { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0.3, 0.3, -1) }, sunC: { value: new THREE.Color() }, size: { value: 0.03 }, stars: { value: 0 }, t: { value: 0 }, aurora: { value: 0 }, line: { value: 0 } };
+  readonly mesh: THREE.Mesh;
+  constructor(scene: THREE.Scene, r = 170) {
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: this.u, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform vec3 top,mid,low,sun,sunC; uniform float size,stars,t,aurora,line; varying vec3 d;
+      float h(vec3 p){ return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5); } float n1(float x){ float i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(h(vec3(i)),h(vec3(i+1.)),f); }
+      void main(){ vec3 q=normalize(d); float y=q.y-line; vec3 c=mix(low,mid,smoothstep(-.12,.16,y)); c=mix(c,top,smoothstep(.12,.62,y)); float a=distance(q,normalize(sun)); c+=sunC*(exp(-a*7.)*.38+exp(-a*2.4)*.16); c=mix(c,sunC*1.25,smoothstep(size,size*.86,a));
+      if(stars>0.){ vec3 g=floor(q*90.); float k=h(g); vec3 f=fract(q*90.)-.5; c+=stars*step(.985,k)*smoothstep(.28,0.,length(f))*(.5+.5*sin(t*(1.+k*3.)+k*600.))*smoothstep(-.02,.2,y); }
+      if(aurora>0.){ float x=atan(q.x,-q.z); for(int i=0;i<3;i++){ float fi=float(i); float b=.14+fi*.09+.07*sin(x*(2.1+fi*.6)+t*.13+fi*2.)+.05*n1(x*5.+t*.2+fi*9.); float e=y-b; float ray=.55+.45*n1(x*(34.+fi*9.)+t*.7); float band=smoothstep(-.012,.02,e)*exp(-e*(7.5-fi))*ray*(.55+.45*sin(x*1.7+t*.21+fi*1.4)); vec3 ac=mix(vec3(.12,1.,.55),vec3(.55,.25,1.),clamp(e*4.2,0.,1.)); c+=ac*max(0.,band)*aurora*.75; } }
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` })); this.mesh.renderOrder = -10; this.mesh.frustumCulled = false; scene.add(this.mesh);
+  }
+  set(top: string, mid: string, low: string, sunC: string) { this.u.top.value.copy(col(top)); this.u.mid.value.copy(col(mid)); this.u.low.value.copy(col(low)); this.u.sunC.value.copy(col(sunC)); }
+}
+/** Colours and lights for one moment of the day. */
+export interface Mood { top: string; mid: string; low: string; sunC: string; sun: [number, number, number]; size: number; stars: number; light: string; power: number; fill: string; ground: string; fillK: number; fog: string }
+/** Blends a sky, a key light, a fill light and the haze between two moods. */
+export function mood(sky: Sky, key: THREE.DirectionalLight, fill: THREE.HemisphereLight, fog: THREE.Fog | null, a: Mood, b: Mood, k: number) {
+  const u = sky.u; u.top.value.copy(col(a.top)).lerp(col(b.top), k); u.mid.value.copy(col(a.mid)).lerp(col(b.mid), k); u.low.value.copy(col(a.low)).lerp(col(b.low), k); u.sunC.value.copy(col(a.sunC)).lerp(col(b.sunC), k); u.sun.value.set(...a.sun).lerp(_p.set(...b.sun), k); u.size.value = a.size + (b.size - a.size) * k; u.stars.value = a.stars + (b.stars - a.stars) * k;
+  key.color.copy(col(a.light)).lerp(col(b.light), k); key.intensity = a.power + (b.power - a.power) * k; fill.color.copy(col(a.fill)).lerp(col(b.fill), k); fill.groundColor.copy(col(a.ground)).lerp(col(b.ground), k); fill.intensity = a.fillK + (b.fillK - a.fillK) * k; fog?.color.copy(col(a.fog)).lerp(col(b.fog), k);
+}
+/** Water with moving glints. */
+export function water(w: number, d: number, deep: string, shine: string, scale = 1) {
+  const m = new THREE.ShaderMaterial({ fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, a: { value: col(deep).clone() }, b: { value: col(shine).clone() }, s: { value: scale }, off: { value: 0 } }]), vertexShader: '#include <fog_pars_vertex>\n varying vec2 v; void main(){ vec4 mvPosition=modelViewMatrix*vec4(position,1.); v=(modelMatrix*vec4(position,1.)).xz; gl_Position=projectionMatrix*mvPosition; \n#include <fog_vertex>\n}', fragmentShader: '#include <fog_pars_fragment>\n uniform vec3 a,b; uniform float t,s,off; varying vec2 v; void main(){ vec2 p=vec2(v.x+off,v.y)*s; float n=sin(p.x*1.3+t*1.1+sin(p.y*2.1+t*.7)*1.6)*sin(p.y*3.4-t*.9+sin(p.x*.9)*1.3); float g=smoothstep(.55,.98,n); float w=.5+.5*sin(p.x*.35+p.y*.6+t*.3); gl_FragColor=vec4(mix(a,b,w*.28+g*.72),1.); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}' });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), m); return q;
+}
+/** Falling water: bright streaks running down a plane. */
+export function falls(w: number, h: number) {
+  const m = new THREE.ShaderMaterial({ transparent: true, uniforms: { t: { value: 0 }, tint: { value: col('#e9ffff').clone() } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform float t; uniform vec3 tint; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); } void main(){ float a=n(vec2(u.x*${(w * 4).toFixed(1)},u.y*${(h * 0.5).toFixed(1)}+t*2.6)),b=n(vec2(u.x*${(w * 9).toFixed(1)},u.y*${(h * 0.9).toFixed(1)}+t*4.)); float k=a*.6+b*.5; float e=smoothstep(0.,.12,u.x)*smoothstep(1.,.88,u.x); gl_FragColor=vec4(tint*(.55+k*.6),(.55+k*.45)*e*smoothstep(0.,.05,u.y)); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+}
+export const setT = (m: THREE.Mesh, t: number) => { (m.material as THREE.ShaderMaterial).uniforms.t.value = t; };

@@ -6,16 +6,26 @@ export const H = 720;
 
 export type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'alt' | 'special';
 export type PointerKind = 'down' | 'move' | 'up';
-export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number }
+export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen character, blade, level and so on. */ picks?: Record<string, string> }
 export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number }
 
 interface Floater { x: number; y: number; text: string; life: number; color: string; size: number }
 
 /**
- * Shared behaviour of all five games. Subclasses keep every per-frame value on
+ * Shared behaviour of all the games. Subclasses keep every per-frame value on
  * the instance; React only reads a summary a few times a second.
  */
 export abstract class BaseGame {
+  /** Playfield size in game pixels. */
+  w: number = W; h: number = H;
+  /** Pointer positions arrive in screen pixels instead of playfield pixels. */
+  raw = false;
+  /** 0 to 1 meter for the HUD, or null. */
+  get meter(): number | null { return null; }
+  /** Lets a game widen or narrow its action to the shape of the screen. */
+  fitView(_aspect: number): void {}
+  /** false hands a drag to the camera instead of the game. */
+  grabs(_x: number, _y: number): boolean { return true; }
   score = 0; combo = 0; maxCombo = 0; level = 1; lives = 3;
   over = false; won = false; elapsed = 0;
   /** Set for games where "lives" has no meaning. */
@@ -68,12 +78,12 @@ export abstract class BaseGame {
     if (this.banner.life > 0) {
       c.globalAlpha = Math.min(1, this.banner.life * 2);
       c.fillStyle = 'rgba(8,5,28,.72)';
-      c.fillRect(0, H / 2 - 62, W, 104);
+      c.fillRect(0, this.h / 2 - 62, this.w, 104);
       c.fillStyle = '#fff';
       c.font = '36px Bungee, sans-serif';
-      c.fillText(this.banner.text, W / 2, H / 2);
+      c.fillText(this.banner.text, this.w / 2, this.h / 2);
       c.font = '17px "Sora Variable", sans-serif';
-      c.fillText(this.banner.sub, W / 2, H / 2 + 28);
+      c.fillText(this.banner.sub, this.w / 2, this.h / 2 + 28);
       c.globalAlpha = 1;
     }
     c.restore();
@@ -82,7 +92,7 @@ export abstract class BaseGame {
   overlay(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, font: string) {
     c.textAlign = 'center'; this.extras(c, P, k, font);
     for (const f of this.floaters) { if (f.life <= 0) continue; const [x, y] = P(f.x, f.y); c.globalAlpha = Math.min(1, f.life * 2); c.font = `${Math.round(f.size * 1.35 * k)}px "Jersey 10", monospace`; c.lineWidth = 5 * k; c.lineJoin = 'round'; c.strokeStyle = 'rgba(10,6,24,.75)'; c.strokeText(f.text, x, y); c.fillStyle = f.color; c.fillText(f.text, x, y); }
-    if (this.banner.life > 0) { const [x, y] = P(W / 2, H * 0.42); c.globalAlpha = Math.min(1, this.banner.life * 2); c.font = `${Math.round(44 * k)}px ${font}`; c.lineWidth = 9 * k; c.strokeStyle = 'rgba(10,6,24,.8)'; c.strokeText(this.banner.text, x, y); c.fillStyle = '#fff'; c.fillText(this.banner.text, x, y); if (this.banner.sub) { c.font = `600 ${Math.round(18 * k)}px "Sora Variable", sans-serif`; c.lineWidth = 6 * k; c.strokeText(this.banner.sub, x, y + 32 * k); c.fillText(this.banner.sub, x, y + 32 * k); } }
+    if (this.banner.life > 0) { const [x, y] = P(this.w / 2, this.h * 0.36); c.globalAlpha = Math.min(1, this.banner.life * 2); c.font = `${Math.round(44 * k)}px ${font}`; c.lineWidth = 9 * k; c.strokeStyle = 'rgba(10,6,24,.8)'; c.strokeText(this.banner.text, x, y); c.fillStyle = '#fff'; c.fillText(this.banner.text, x, y); if (this.banner.sub) { c.font = `600 ${Math.round(18 * k)}px "Sora Variable", sans-serif`; c.lineWidth = 6 * k; c.strokeText(this.banner.sub, x, y + 32 * k); c.fillText(this.banner.sub, x, y + 32 * k); } }
     c.globalAlpha = 1;
   }
   protected extras(_c: CanvasRenderingContext2D, _P: (x: number, y: number) => [number, number], _k: number, _f: string): void {}
@@ -102,7 +112,7 @@ export abstract class BaseGame {
   protected float(x: number, y: number, text: string, color = '#fff', size = 20) {
     const f = this.floaters[this.floatNext];
     this.floatNext = (this.floatNext + 1) % this.floaters.length;
-    f.x = Math.max(40, Math.min(W - 40, x)); f.y = y; f.text = text; f.life = 0.9; f.color = color; f.size = size;
+    f.x = Math.max(40, Math.min(this.w - 40, x)); f.y = y; f.text = text; f.life = 0.9; f.color = color; f.size = size;
   }
   protected bumpCombo(n = 1) { this.combo += n; if (this.combo > this.maxCombo) this.maxCombo = this.combo; }
   protected count(k: string, n = 1) { this.stats[k] = (this.stats[k] ?? 0) + n; }

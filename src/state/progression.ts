@@ -10,7 +10,7 @@ export interface Player {
   achievements: Record<string, number>; stamps: Partial<Record<GameId, number>>; postcards: Partial<Record<GameId, number>>;
   challenges: Record<string, number>; tours: TourRecord[];
 }
-export interface TourRecord { at: number; total: number; norms: Partial<Record<GameId, number>>; seconds: number; /** Short legs. Kept out of the tour ranking. */ quick?: boolean }
+export interface TourRecord { at: number; total: number; norms: Partial<Record<GameId, number>>; seconds: number; /** Short legs. Kept out of the tour ranking. */ quick?: boolean; /** How many places were visited. Older saves had five. */ stops?: number }
 
 export const emptyRecord = (): GameRecord => ({ plays: 0, best: 0, bestNorm: 0, seconds: 0, wins: 0, history: [] });
 export const newPlayer = (id: string, name = 'Player', avatar = 0): Player => ({
@@ -19,7 +19,7 @@ export const newPlayer = (id: string, name = 'Player', avatar = 0): Player => ({
 
 /**
  * 0 to 1000. Par scores 500 and every further par halves the distance to 1000,
- * so one runaway score cannot outweigh the other four games.
+ * so one runaway score cannot outweigh the other games.
  */
 export const normalize = (score: number, par: number) => Math.round(1000 * (1 - Math.pow(2, -Math.max(0, score) / par)));
 export const legPar = (g: GameId, seconds: number) => GAME[g].tourPar * (seconds / 90);
@@ -28,13 +28,14 @@ export const xpFor = (level: number) => Math.round(120 * Math.pow(level - 1, 1.5
 export function levelOf(xp: number) { let l = 1; while (xp >= xpFor(l + 1)) l++; return { level: l, into: xp - xpFor(l), need: xpFor(l + 1) - xpFor(l) }; }
 export const TITLES: [number, string][] = [[1, 'Rookie'], [4, 'Challenger'], [8, 'Globetrotter'], [13, 'Arcade Master'], [20, 'Legend']];
 export const titleOf = (level: number) => TITLES.reduce((t, [l, n]) => (level >= l ? n : t), 'Rookie');
-export const tourRank = (total: number) => (total >= 4000 ? 'Legend of five continents' : total >= 3000 ? 'Arcade Master' : total >= 2000 ? 'Globetrotter' : total >= 1000 ? 'Challenger' : 'Rookie');
+/** Judged on the average per stop, so short and long tours use the same titles. */
+export const tourRank = (total: number, stops: number) => (total / stops >= 800 ? 'Legend of the World' : total / stops >= 600 ? 'Arcade Master' : total / stops >= 400 ? 'Globetrotter' : total / stops >= 200 ? 'Challenger' : 'Rookie');
 
 export interface Achievement { id: string; name: string; text: string; icon: GameId | 'star'; test: (p: Player, r?: Result) => boolean }
 const S = (r: Result | undefined, g: GameId, k: string) => (r?.game === g ? r.stats[k] ?? 0 : 0);
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first', name: 'First Contact', text: 'Finish your first game', icon: 'star', test: (p) => plays(p) >= 1 },
-  { id: 'world', name: 'World Traveller', text: 'Play all five games', icon: 'star', test: (p) => GAMES.every((g) => p.stamps[g.id]) },
+  { id: 'world', name: 'World Traveller', text: 'Play every game', icon: 'star', test: (p) => GAMES.every((g) => p.stamps[g.id]) },
   { id: 'combo', name: 'Combo King', text: 'Reach a combo of 30 in any game', icon: 'star', test: (_, r) => (r?.maxCombo ?? 0) >= 30 },
   { id: 'boss', name: 'Neon Legend', text: 'Defeat a boss in Neon Invaders', icon: 'invaders', test: (_, r) => S(r, 'invaders', 'bosses') >= 1 },
   { id: 'boss2', name: 'Lantern Bearer', text: 'Defeat two bosses in one run', icon: 'invaders', test: (_, r) => S(r, 'invaders', 'bosses') >= 2 },
@@ -46,9 +47,17 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'survive', name: 'Deep Breath', text: 'Last two minutes in Serpent survival', icon: 'serpent', test: (_, r) => S(r, 'serpent', 'survived') >= 120 },
   { id: 'glass', name: 'Glazier', text: 'Clear three levels in one Prism Breaker run', icon: 'prism', test: (_, r) => S(r, 'prism', 'levels') >= 3 },
   { id: 'multi', name: 'Light Show', text: 'Keep six balls in play at once', icon: 'prism', test: (_, r) => S(r, 'prism', 'balls') >= 6 },
-  { id: 'tour', name: 'Round Trip', text: 'Finish Around the World in Five Games', icon: 'star', test: (p) => p.tours.length >= 1 },
-  { id: 'tour3', name: 'Grand Tourist', text: 'Score 3,000 or more on a tour', icon: 'star', test: (p) => p.tours.some((t) => !t.quick && t.total >= 3000) },
-  { id: 'cards', name: 'Pen Pal', text: 'Collect all five postcards', icon: 'star', test: (p) => GAMES.every((g) => p.postcards[g.id]) },
+  { id: 'chef', name: 'Head Chef', text: 'Finish three recipes in one Tropical Slice run', icon: 'slice', test: (_, r) => S(r, 'slice', 'recipes') >= 3 },
+  { id: 'onecut', name: 'Clean Cut', text: 'Slice five fruits in one swipe', icon: 'slice', test: (_, r) => S(r, 'slice', 'x_swipe') >= 5 },
+  { id: 'between', name: 'Between Worlds', text: 'Slip through five walls in one Lantern Wings flight', icon: 'wings', test: (_, r) => S(r, 'wings', 'screens') >= 5 },
+  { id: 'river', name: 'River of Lanterns', text: 'Find the hidden river', icon: 'wings', test: (_, r) => S(r, 'wings', 'rivers') >= 1 },
+  { id: 'north', name: 'Hall of the North', text: 'Clear all twelve Nordic Fury scenes', icon: 'fury', test: (p) => (p.totals['fury.x_level'] ?? 0) > 12 },
+  { id: 'threes', name: 'Bright Stars', text: 'Earn three stars on six scenes', icon: 'fury', test: (p) => Object.entries(p.totals).filter(([k, v]) => k.startsWith('fury.x_s') && v >= 3).length >= 6 },
+  { id: 'local', name: 'Local Guide', text: 'Run through all five districts', icon: 'rush', test: (p) => ['harbour', 'historic', 'metro', 'festival', 'winter'].every((d) => p.totals[`rush.x_d_${d}`]) },
+  { id: 'free', name: 'Free Runner', text: 'Five parkour moves in one run', icon: 'rush', test: (_, r) => S(r, 'rush', 'moves') >= 5 },
+  { id: 'tour', name: 'Round Trip', text: 'Finish a world tour', icon: 'star', test: (p) => p.tours.length >= 1 },
+  { id: 'tour3', name: 'Grand Tourist', text: 'Average 600 a stop on a grand tour', icon: 'star', test: (p) => p.tours.some((t) => !t.quick && t.total / (t.stops ?? 5) >= 600) },
+  { id: 'cards', name: 'Pen Pal', text: 'Collect every postcard', icon: 'star', test: (p) => GAMES.every((g) => p.postcards[g.id]) },
   { id: 'daily', name: 'Regular', text: 'Complete five challenges', icon: 'star', test: (p) => Object.keys(p.challenges).length >= 5 },
   { id: 'master', name: 'Arcade Master', text: 'Earn every other achievement', icon: 'star', test: (p) => ACHIEVEMENTS.every((a) => a.id === 'master' || p.achievements[a.id]) },
 ];
@@ -64,9 +73,17 @@ const DAILY: Tpl[] = [
   ['carrom', 'Pocket {n} of your coins on one board', [4, 6], st('coins')], ['carrom', 'Cover the queen', [1], st('queens')],
   ['prism', 'Break {n} bricks in one run', [80, 120, 160], st('bricks')], ['prism', 'Catch {n} power-ups', [4, 6], st('powers')], ['prism', 'Clear {n} levels', [2], st('levels')],
 ];
+const NEW_DAILY: Tpl[] = [
+  ['slice', 'Slice {n} fruits in one run', [60, 90, 120], st('fruit')], ['slice', 'Finish {n} recipes', [2, 3], st('recipes')], ['slice', 'Slice {n} fruits in one swipe', [4, 5], st('x_swipe')],
+  ['wings', 'Fly {n} metres', [250, 400], st('x_distance')], ['wings', 'Collect {n} lanterns', [25, 40], st('lanterns')], ['wings', 'Slip through {n} walls', [3, 5], st('screens')],
+  ['fury', 'Clear {n} scenes in one run', [2, 3], st('cleared')], ['fury', 'Break {n} blocks', [25, 40], st('blocks')], ['fury', 'Earn three stars on a scene', [1], st('perfect')],
+  ['rush', 'Run {n} metres', [800, 1200], st('x_distance')], ['rush', 'Pick up {n} coins', [80, 140], st('coins')], ['rush', 'Do {n} parkour moves', [2, 4], st('moves')],
+];
+DAILY.push(...NEW_DAILY);
 const WEEKLY: Tpl[] = [
   ['invaders', 'Defeat {n} bosses in one run', [2], st('bosses')], ['blockverse', 'Clear {n} rows in one run', [60], st('lines')], ['serpent', 'Reach length {n}', [45], st('length')],
   ['carrom', 'Win a board on Hard', [1], (r) => (r.difficulty === 2 ? r.stats.wins ?? 0 : 0)], ['prism', 'Clear {n} levels in one run', [5], st('levels')],
+  ['slice', 'Finish {n} recipes in one run', [6], st('recipes')], ['wings', 'Fly {n} metres', [900], st('x_distance')], ['fury', 'Clear {n} scenes in one run', [6], st('cleared')], ['rush', 'Run {n} metres', [2500], st('x_distance')],
 ];
 const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
 const make = (t: Tpl, id: string, rnd: () => number, xp: number): Challenge => { const goal = t[2][(rnd() * t[2].length) | 0]; return { id, game: t[0], text: t[1].replace('{n}', String(goal)), goal, xp, read: t[3] }; };
@@ -92,7 +109,7 @@ export function applyResult(p0: Player, r: Result, now: Date, par = GAME[r.game]
     best: newBest ? r.score : old.best, bestNorm: r.friendly ? old.bestNorm : Math.max(old.bestNorm, norm),
     history: r.friendly ? old.history : [...old.history, { score: r.score, norm, at: r.at }].slice(-30),
   };
-  for (const [k, v] of Object.entries(r.stats)) if (k !== 'length' && k !== 'balls') p.totals[`${r.game}.${k}`] = (p.totals[`${r.game}.${k}`] ?? 0) + v;
+  for (const [k, v] of Object.entries(r.stats)) if (k.startsWith('x_')) p.totals[`${r.game}.${k}`] = Math.max(p.totals[`${r.game}.${k}`] ?? 0, v); else if (k !== 'length' && k !== 'balls') p.totals[`${r.game}.${k}`] = (p.totals[`${r.game}.${k}`] ?? 0) + v;
   p.totals.maxCombo = Math.max(p.totals.maxCombo ?? 0, r.maxCombo);
 
   const before = levelOf(p.xp).level;
@@ -122,7 +139,7 @@ export function addEntry(list: BoardEntry[], e: BoardEntry, keep = 60): BoardEnt
   const same = [...list.filter((x) => x.board === e.board), e].sort((a, b) => b.score - a.score || a.at - b.at).slice(0, keep);
   return [...list.filter((x) => x.board !== e.board), ...same];
 }
-/** Best normalised score per game, summed per player, out of 5,000. */
+/** Best normalised score per game, summed per player, out of 1,000 each. */
 export function overall(list: BoardEntry[]) {
   const m = new Map<string, { name: string; avatar: number; best: Partial<Record<string, number>> }>();
   for (const e of list) { if (e.board === 'tour' || e.board === 'booth') continue; const p = m.get(e.player) ?? { name: e.name, avatar: e.avatar, best: {} }; p.name = e.name; p.avatar = e.avatar; p.best[e.board] = Math.max(p.best[e.board] ?? 0, e.norm); m.set(e.player, p); }

@@ -1,7 +1,7 @@
 /** All sound is synthesised. There are no audio files in this project. */
 export type SfxName =
   | 'shoot' | 'hit' | 'boom' | 'power' | 'hurt' | 'win' | 'lose' | 'click' | 'coin' | 'stamp'
-  | 'move' | 'rotate' | 'lock' | 'clear' | 'big' | 'eat' | 'bounce' | 'brick' | 'wood' | 'wall' | 'pocket' | 'foul' | 'badge';
+  | 'move' | 'rotate' | 'lock' | 'clear' | 'big' | 'eat' | 'bounce' | 'brick' | 'wood' | 'wall' | 'pocket' | 'foul' | 'badge' | 'slice' | 'flap' | 'shift' | 'launch' | 'crack' | 'ice' | 'fire' | 'zap' | 'wind' | 'jump' | 'slide' | 'pickup';
 
 type Tone = [wave: OscillatorType, from: number, to: number, dur: number, vol: number, delay?: number];
 const TONES: Record<SfxName, Tone[]> = {
@@ -27,18 +27,23 @@ const TONES: Record<SfxName, Tone[]> = {
   wall: [['sine', 260, 140, 0.06, 0.24]],
   pocket: [['sine', 330, 80, 0.25, 0.32], ['triangle', 1200, 1600, 0.2, 0.08, 0.1]],
   foul: [['sawtooth', 200, 140, 0.18, 0.12], ['sawtooth', 150, 100, 0.3, 0.12, 0.18]],
+  slice: [['sine', 700, 180, 0.09, 0.12]], flap: [['triangle', 300, 520, 0.09, 0.14]], shift: [['sine', 220, 880, 0.35, 0.16], ['sine', 330, 1320, 0.4, 0.08, 0.05]], launch: [['sine', 160, 620, 0.22, 0.24]], crack: [['triangle', 240, 70, 0.1, 0.24]], ice: [['triangle', 1800, 900, 0.16, 0.12], ['sine', 2600, 1700, 0.2, 0.06, 0.03]], fire: [['sawtooth', 120, 55, 0.4, 0.14]], zap: [['square', 1500, 200, 0.12, 0.07], ['sawtooth', 900, 90, 0.18, 0.07, 0.05]], wind: [['sine', 400, 760, 0.3, 0.07]], jump: [['triangle', 260, 640, 0.16, 0.16]], slide: [['triangle', 420, 180, 0.2, 0.1]], pickup: [['sine', 1046, 1568, 0.08, 0.1]],
   badge: [['triangle', 784, 784, 0.1, 0.16], ['triangle', 1175, 1175, 0.1, 0.16, 0.1], ['triangle', 1568, 1568, 0.35, 0.16, 0.2]],
 };
-const NOISY = new Set<SfxName>(['boom', 'hurt', 'stamp', 'big']);
+const NOISY = new Set<SfxName>(['boom', 'hurt', 'stamp', 'big', 'fire']);
 
 /** Original sixteen-step loops. Numbers are scale degrees, null is a rest. */
-interface Track { bpm: number; root: number; scale: number[]; lead: OscillatorType; bass: (number | null)[]; arp: (number | null)[]; kick: string; tick: string; drone?: boolean; voice: 'koto' | 'theremin' | 'flute' | 'string' | 'synth'; shift: number[] }
+interface Track { bpm: number; root: number; scale: number[]; lead: OscillatorType; bass: (number | null)[]; arp: (number | null)[]; kick: string; tick: string; drone?: boolean; voice: 'koto' | 'theremin' | 'flute' | 'string' | 'synth' | 'mallet' | 'bend' | 'zither' | 'reed'; shift: number[] }
 const _ = null;
 export const TRACKS: Record<string, Track> = {
   invaders: { bpm: 132, root: 45, scale: [0, 2, 3, 7, 8], lead: 'square', bass: [0, _, 0, 0, _, 0, 0, _, 0, _, 0, 0, _, 0, 3, _], arp: [0, 2, 4, 5, 4, 2, 7, 5, 0, 2, 4, 9, 7, 5, 4, 2], kick: 'x...x...x...x...', tick: '..x...x...x...xx', voice: 'koto', shift: [0, 0, 3, 1] },
   blockverse: { bpm: 112, root: 43, scale: [0, 2, 3, 5, 7, 8, 10], lead: 'triangle', bass: [0, _, 4, _, 0, _, 4, _, 3, _, 0, _, 3, _, 0, _], arp: [7, _, 9, 11, _, 9, 7, _, 6, _, 7, 9, _, 4, _, _], kick: 'x.......x.......', tick: '....x.......x...', voice: 'theremin', shift: [0, 3, 5, 4] },
   serpent: { bpm: 96, root: 48, scale: [0, 2, 4, 7, 9], lead: 'sine', bass: [0, _, _, _, 2, _, _, _, 0, _, _, _, 3, _, _, _], arp: [5, _, 7, _, 9, 7, _, 5, _, 8, _, 7, _, 5, 4, _], kick: 'x.....x...x.....', tick: '..x..x....x..x..', voice: 'flute', shift: [0, 4, 2, 3] },
   carrom: { bpm: 88, root: 50, scale: [0, 1, 4, 5, 7, 8, 11], lead: 'triangle', bass: [0, _, _, _, _, _, 4, _, 0, _, _, _, _, _, _, _], arp: [7, _, _, 8, 7, _, 5, _, 4, _, 5, 4, 1, _, 0, _], kick: 'x..x..x...x..x..', tick: '.x..x..x.x..x.xx', drone: true, voice: 'string', shift: [0, 0, 2, 0] },
+  slice: { bpm: 116, root: 48, scale: [0, 2, 4, 7, 9], lead: 'sine', bass: [0, _, _, 0, _, _, 2, _, 3, _, _, 3, _, 2, _, _], arp: [5, 7, _, 9, _, 7, 8, _, 5, _, 7, 9, _, 10, _, 7], kick: 'x..x..x.x..x..x.', tick: '..x..x.x..x..x.x', voice: 'mallet', shift: [0, 0, 3, 2] },
+  wings: { bpm: 84, root: 50, scale: [0, 2, 5, 7, 9], lead: 'sine', bass: [0, _, _, _, _, _, 2, _, 3, _, _, _, _, _, _, _], arp: [5, _, _, 7, _, 8, _, _, 7, _, 5, _, _, 4, _, _], kick: 'x.......x.......', tick: '......x.......x.', voice: 'bend', shift: [0, 2, 3, 1] },
+  fury: { bpm: 104, root: 45, scale: [0, 2, 3, 5, 7], lead: 'triangle', bass: [0, _, 0, _, 3, _, 0, _, 2, _, 2, _, 4, _, 3, _], arp: [5, 7, 8, 9, 8, 7, 5, _, 6, 7, 9, 10, 9, 7, 6, _], kick: 'x..x....x..x....', tick: '....x.......x...', voice: 'zither', shift: [0, 0, 2, 3] },
+  rush: { bpm: 138, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], lead: 'square', bass: [0, _, 4, _, 0, _, 4, _, 3, _, 0, _, 4, _, 4, _], arp: [7, 9, 11, 9, 7, _, 11, _, 10, _, 9, 7, 8, _, 9, _], kick: 'x...x...x...x...', tick: '..x...x...x.x.x.', voice: 'reed', shift: [0, 3, 4, 0] },
   prism: { bpm: 120, root: 45, scale: [0, 2, 4, 5, 7, 9, 10], lead: 'sawtooth', bass: [0, 0, _, 0, 0, _, 0, _, 0, 0, _, 0, 0, _, 4, _], arp: [7, _, 9, _, 11, _, 14, 11, _, 9, _, 11, 9, _, 7, _], kick: 'x...x...x...x...', tick: '..x...x...x...x.', voice: 'synth', shift: [0, 5, 3, 4] },
 };
 export type Ambience = 'off' | 'rain' | 'hum' | 'waves';
@@ -91,6 +96,10 @@ class AudioEngine {
     else if (kind === 'theremin') { end = at + len * 2.6; const o = osc('sine', f * 0.94), l = osc('sine', 5.6), lg = c.createGain(); l.frequency.setValueAtTime(5.6, at); lg.gain.value = f * 0.012; l.connect(lg).connect(o.frequency); o.frequency.exponentialRampToValueAtTime(f, at + 0.09); o.connect(g); G.linearRampToValueAtTime(0.075, at + 0.08); G.exponentialRampToValueAtTime(0.0001, end); }
     else if (kind === 'flute') { end = at + len * 2.4; osc('sine', f).connect(g); const h = c.createGain(); h.gain.value = 0.18; osc('triangle', f * 2).connect(h).connect(g); G.linearRampToValueAtTime(0.09, at + 0.05); G.exponentialRampToValueAtTime(0.0001, end); this.hiss(at, 0.07, 0.03, 3200, out, 'bandpass'); }
     else if (kind === 'string') { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 3; b.frequency.setValueAtTime(f * 7, at); b.frequency.exponentialRampToValueAtTime(f * 2, at + 0.5); b.connect(g); const o = osc('sawtooth', f * 1.03); o.frequency.exponentialRampToValueAtTime(f, at + 0.07); o.connect(b); osc('sawtooth', f * 1.5, 6).connect(b); G.exponentialRampToValueAtTime(0.2, at + 0.005); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.9)); }
+    else if (kind === 'mallet') { osc('sine', f).connect(g); const h = c.createGain(); h.gain.setValueAtTime(0.4, at); h.gain.exponentialRampToValueAtTime(0.001, at + 0.07); osc('sine', f * 4).connect(h).connect(g); G.exponentialRampToValueAtTime(0.17, at + 0.004); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.34)); }
+    else if (kind === 'bend') { const o = osc('triangle', f * 0.89), l = osc('sine', 6), lg = c.createGain(); lg.gain.setValueAtTime(0, at); lg.gain.linearRampToValueAtTime(f * 0.014, at + 0.35); l.connect(lg).connect(o.frequency); o.frequency.setValueAtTime(f * 0.89, at + 0.03); o.frequency.exponentialRampToValueAtTime(f, at + 0.17); o.connect(g); G.exponentialRampToValueAtTime(0.14, at + 0.006); G.exponentialRampToValueAtTime(0.0001, (end = at + 1.25)); }
+    else if (kind === 'zither') { for (const [m, d] of [[1, 0], [2, 5], [1.5, -4]]) { const h = c.createGain(); h.gain.value = m === 1 ? 1 : 0.22; osc('triangle', f * m, d).connect(h).connect(g); } G.exponentialRampToValueAtTime(0.11, at + 0.003); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.95)); }
+    else if (kind === 'reed') { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f * 5; b.connect(g); for (const d of [-7, 0, 8]) osc('square', f, d).connect(b); G.linearRampToValueAtTime(0.035, at + 0.02); G.setValueAtTime(0.035, at + len * 0.9); G.exponentialRampToValueAtTime(0.0001, (end = at + len * 1.5)); }
     else { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.setValueAtTime(3400, at); b.frequency.exponentialRampToValueAtTime(500, at + 0.3); b.connect(g); for (const d of [-9, 9]) osc('sawtooth', f, d).connect(b); G.exponentialRampToValueAtTime(0.06, at + 0.006); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.36)); }
     head.connect(out); for (const o of os) { o.start(at); o.stop(end + 0.02); } os[0].onended = () => { os.forEach((o) => o.disconnect()); g.disconnect(); };
   }
@@ -109,6 +118,8 @@ class AudioEngine {
     this.lastPlayed[name] = now;
     for (const t of TONES[name]) this.tone(t, this.sfxG, now);
     if (name === 'brick') this.hiss(now, 0.16, 0.12, 5200, this.sfxG, 'highpass'); // glass
+    if (name === 'slice' || name === 'wind' || name === 'slide') this.hiss(now, name === 'slice' ? 0.1 : 0.3, 0.14, name === 'slice' ? 3600 : 1200, this.sfxG, 'bandpass');
+    if (name === 'crack' || name === 'ice') this.hiss(now, 0.12, 0.2, name === 'ice' ? 4800 : 1500, this.sfxG, name === 'ice' ? 'highpass' : 'lowpass');
     if (NOISY.has(name)) this.hiss(now, 0.35, 0.22, name === 'stamp' ? 400 : 1400, this.sfxG);
   };
   music(id: string | null) {

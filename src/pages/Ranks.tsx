@@ -13,7 +13,7 @@ export function Spark({ data, color }: { data: { norm: number; at: number; score
 }
 export function Ranks() {
   const { board, player } = useStore(), [tab, setTab] = useState<'all' | 'tour' | GameId>('all');
-  const rows = tab === 'all' ? overall(board).map((r) => ({ id: r.player, player: r.player, name: r.name, avatar: r.avatar, score: r.total, sub: `${Object.keys(r.best).length} of 5 games` })) : board.filter((e) => e.board === tab).slice(0, 20).map((e) => ({ id: e.id, player: e.player, name: e.name, avatar: e.avatar, score: e.score, sub: new Date(e.at).toLocaleDateString() }));
+  const rows = tab === 'all' ? overall(board).map((r) => ({ id: r.player, player: r.player, name: r.name, avatar: r.avatar, score: r.total, sub: `${Object.keys(r.best).length} of ${GAMES.length} games` })) : board.filter((e) => e.board === tab).slice(0, 20).map((e) => ({ id: e.id, player: e.player, name: e.name, avatar: e.avatar, score: e.score, sub: new Date(e.at).toLocaleDateString() }));
   const played = GAMES.filter((g) => player.games[g.id].history.length);
   return <div className="wrap py-14"><h1 className="text-[clamp(26px,4.2vw,47px)]">Rankings</h1><p className="muted mt-4 mb-8 max-w-[62ch]">This device only</p>
     <div className="tabs" role="group" aria-label="Board">{([['all', 'Overall'], ['tour', 'World tour'], ...GAMES.map((g) => [g.id, g.name])] as [typeof tab, string][]).map(([k, t]) => <button key={k} className={`btn small ${tab === k ? 'on' : ''}`} aria-pressed={tab === k} onClick={() => setTab(k)}>{t}</button>)}</div>

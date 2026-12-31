@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SLOTS, chosen, loadout, type Slot } from '../data/picks';
 import { DIFFICULTY, GAME, GAMES, type GameId } from '../data/games';
-import { H, W, type Action, type BaseGame, type GameEnv } from '../engine/base';
+import { type Action, type BaseGame, type GameEnv } from '../engine/base';
 import { audio } from '../engine/audio';
 import { Loop } from '../engine/loop';
 import { nextPhase, type Phase, type PhaseEvent } from '../engine/session';
@@ -16,23 +17,26 @@ import { go } from './router';
 export interface Leg { seconds: number; index: number; total: number; difficulty?: 0 | 1 | 2; onDone: (r: Result, o: Outcome | null) => void; onQuit: () => void; booth?: boolean }
 const keyName = (k: string) => k.replace(/^Key|^Digit/, '').replace('Arrow', '').replace('ShiftLeft', 'Shift');
 const focusQuietly = (el: HTMLElement | null) => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus({ preventScroll: true }); } };
-const END: Record<GameId, [string, string]> = { invaders: ['The city holds', 'The city falls'], carrom: ['Board won', 'Board lost'], blockverse: ['Shift complete', 'Machine jammed'], serpent: ['Well grown', 'The grass goes quiet'], prism: ['Lights up', 'Last ball'] };
+const END: Record<GameId, [string, string]> = { invaders: ['The city holds', 'The city falls'], carrom: ['Board won', 'Board lost'], blockverse: ['Shift complete', 'Machine jammed'], serpent: ['Well grown', 'The grass goes quiet'], prism: ['Lights up', 'Last ball'], slice: ['Sweet finish', 'Pulped'], wings: ['Safe landing', 'Rest your wings'], fury: ['The valley is free', 'The imps hold on'], rush: ['End of the line', 'Out of breath'] };
 
 export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { score: number; by: string } | null }) {
   const meta = GAME[id], reduced = useReduced(), S = useStore(), { settings, difficulty } = S;
-  const [phase, setPhase] = useState<Phase>('brief'), [mode, setMode] = useState(meta.modes[0].id), [res, setRes] = useState<{ r: Result; o: Outcome | null } | null>(null), [share, setShare] = useState(false), [full, setFull] = useState(false), [ready, setReady] = useState(false), [err, setErr] = useState(false), [flat, setFlat] = useState(false), [look, setLook] = useState(false), [tries, setTries] = useState(0);
+  const [phase, setPhase] = useState<Phase>('brief'), [mode, setMode] = useState(meta.modes[0].id), [res, setRes] = useState<{ r: Result; o: Outcome | null } | null>(null), [share, setShare] = useState(false), [full, setFull] = useState(false), [ready, setReady] = useState(false), [err, setErr] = useState(false), [flat, setFlat] = useState(false), [look, setLook] = useState(false), [tries, setTries] = useState(0), [film, setFilm] = useState(false), filmed = useRef(!!S.tutorials[id] || !!leg);
   const cv = useRef<HTMLCanvasElement>(null), ink = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null), caps = useRef<HTMLUListElement>(null);
-  const game = useRef<BaseGame | null>(null), Game = useRef<any>(null), world = useRef<World | null>(null), loop = useRef<Loop | null>(null), ph = useRef<Phase>('brief'), keys = useRef(settings.keys), endAt = useRef(0), hold = useRef(0), orbit = useRef<[number, number] | null>(null), best = S.player.games[id].best;
+  const game = useRef<BaseGame | null>(null), Game = useRef<any>(null), world = useRef<World | null>(null), loop = useRef<Loop | null>(null), ph = useRef<Phase>('brief'), keys = useRef(settings.keys), endAt = useRef(0), hold = useRef(0), orbit = useRef<[number, number] | null>(null), peek = useRef<number | null>(null), aspect = useRef(0), best = S.player.games[id].best;
   const hud = useRef<Record<string, HTMLElement | null>>({}); const h = (k: string) => (el: HTMLElement | null) => { hud.current[k] = el; };
   keys.current = settings.keys; const diff = leg ? leg.difficulty ?? 1 : difficulty, hudFace = id === 'prism' ? 'Bungee' : meta.face;
 
   const send = useCallback((e: PhaseEvent) => { const n = nextPhase(ph.current, e); if (n !== ph.current) { ph.current = n; setPhase(n); } return n; }, []);
   const env = useCallback((q: number): GameEnv => ({ sfx: audio.sfx, quality: q, reduced, rng: Math.random }), [reduced]);
-  const make = useCallback((silent: boolean) => { const g: BaseGame = new Game.current({ mode, difficulty: diff, timeLimit: leg?.seconds ?? meta.modes.find((m) => m.id === mode)?.seconds }, silent ? { ...env(1), sfx: () => {} } : env(world.current?.stage.tier.density ?? 1)); const w = world.current; if (w) g.parts.sink = (...a) => w.burst(...a); return g; }, [mode, diff, leg, meta, env]);
+  const make = useCallback((silent: boolean) => { const g: BaseGame = new Game.current({ mode, difficulty: diff, timeLimit: leg?.seconds ?? meta.modes.find((m) => m.id === mode)?.seconds, picks: loadout(id, S.picks, S.player) }, silent ? { ...env(1), sfx: () => {} } : env(world.current?.stage.tier.density ?? 1)); const w = world.current; if (w) g.parts.sink = (...a) => w.burst(...a); return g; }, [mode, diff, S.picks, S.player, leg, meta, env]);
   const makeRef = useRef(make); makeRef.current = make;
+  // The scene behind the menu shows what is chosen.
+  useEffect(() => { if (ph.current !== 'brief' || !Game.current || !game.current) return; const g = (game.current = makeRef.current(true)); for (let i = 0; i < 60; i++) g.step(1 / 120); }, [S.picks]);
 
   const paintHud = useCallback((g: BaseGame) => {
     const put = (k: string, v: string) => { const el = hud.current[k]; if (el && el.textContent !== v) el.textContent = v; };
+    const m = g.meter, mt = hud.current.meter; if (mt) { mt.parentElement!.parentElement!.hidden = m === null; if (m !== null) mt.style.transform = `scaleX(${m.toFixed(3)})`; }
     put('score', fmt(g.score)); put('combo', String(g.combo)); put('level', String(g.level)); put('lives', g.showLives ? (g.lives > 5 ? `${g.lives}` : '♥'.repeat(Math.max(0, g.lives))) : ''); put('note', g.note); put('time', g.timeLeft !== null ? clock(Math.ceil(g.timeLeft)) : clock(g.elapsed));
     if (beat) put('beat', g.score > beat.score ? 'Beaten!' : `${fmt(beat.score - g.score)} to go`);
   }, [beat]);
@@ -52,25 +56,25 @@ export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { sco
       if (mods[1] && mods[2]) { try { const lv = settings.effects === 'auto' ? mods[2].guessLevel() : settings.effects; w = new mods[1].default(new mods[2].Stage(cv.current, lv, settings.effects === 'auto'), reduced); await w.init(); } catch (e) { console.warn('3D is not available, using the flat version', e); w = null; if (!dead) setFlat(true); return; } if (dead) { w.dispose(); return; } world.current = w; }
       if (ph.current === 'playing' || ph.current === 'paused') { if (game.current && w) { const q = w; game.current.parts.sink = (...a) => q.burst(...a); } } else { const g = (game.current = makeRef.current(true)); for (let i = 0; i < 260; i++) g.step(1 / 120); }
       if (import.meta.env.DEV) (window as any).__world = w;
-      const c2 = flat ? cv.current.getContext('2d', { alpha: false }) : null, cx = ink.current?.getContext('2d') ?? null; let n = 0;
+      const c2 = flat ? cv.current.getContext('2d', { alpha: false }) : null, cx = ink.current?.getContext('2d') ?? null; let n = 0, fitted: BaseGame | null = null;
       l = new Loop((dt) => { if (hold.current > 0) hold.current -= dt; else game.current?.step(dt); }, (dt) => {
         const g = game.current; if (!g) return; const live = ph.current === 'playing', dpr = Math.min(2, devicePixelRatio || 1);
         if (w) {
-          w.frame(g, ph.current === 'paused' ? dt * 0.25 : dt); w.stage.adapt(l!.frameMs); const el = ink.current;
-          if (el && cx) { const cw = el.clientWidth, ch = el.clientHeight; if (el.width !== Math.round(cw * dpr) || el.height !== Math.round(ch * dpr)) { el.width = Math.round(cw * dpr); el.height = Math.round(ch * dpr); } cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cw, ch); if (live && !w.flying) { const [a] = w.project(0, H / 2), [b] = w.project(W, H / 2); g.overlay(cx, (x, y) => w!.project(x, y), (b - a) / W, `"${hudFace}"`); } }
-        } else if (c2 && cv.current) { const el = cv.current, cw = Math.round(el.clientWidth * dpr), ch = Math.round(el.clientHeight * dpr); if (cw && (el.width !== cw || el.height !== ch)) { el.width = cw; el.height = ch; } c2.setTransform(el.width / W, 0, 0, el.height / H, 0, 0); g.render(c2); }
+          const as = w.stage.aspect; if (as && (as !== aspect.current || g !== fitted)) { aspect.current = as; fitted = g; g.fitView(as); w.setView(g); w.reframe(); } w.frame(g, ph.current === 'paused' ? dt * 0.25 : dt); w.stage.adapt(l!.frameMs); const el = ink.current;
+          if (el && cx) { const cw = el.clientWidth, ch = el.clientHeight; if (el.width !== Math.round(cw * dpr) || el.height !== Math.round(ch * dpr)) { el.width = Math.round(cw * dpr); el.height = Math.round(ch * dpr); } cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cw, ch); if (live && !w.flying) { const [a] = w.project(0, g.h / 2), [b] = w.project(g.w, g.h / 2); g.overlay(cx, (x, y) => w!.project(x, y), Math.max(0.5, (b - a) / g.w), `"${hudFace}"`); } }
+        } else if (c2 && cv.current) { const el = cv.current, cw = Math.round(el.clientWidth * dpr), ch = Math.round(el.clientHeight * dpr); if (cw && (el.width !== cw || el.height !== ch)) { el.width = cw; el.height = ch; } const k = Math.min(el.width / g.w, el.height / g.h); c2.setTransform(1, 0, 0, 1, 0, 0); c2.fillStyle = '#080414'; c2.fillRect(0, 0, el.width, el.height); c2.setTransform(k, 0, 0, k, (el.width - g.w * k) / 2, (el.height - g.h * k) / 2); g.fitView(g.w / g.h); g.render(c2); }
         if (n++ % 6 === 0 && live) hudRef.current(g);
         if (live && g.over) { endAt.current ||= performance.now(); if (performance.now() - endAt.current > (reduced ? 400 : 1300)) finishRef.current(g); }
       });
       l.sim = false; loop.current = l; if (import.meta.env.DEV) (window as any).__loop = l; layout(); l.start();
-      const wait = Math.max(0, (reduced ? 0 : 1100) - (performance.now() - born)); setTimeout(() => { if (dead) return; setReady(true); if (ph.current === 'playing') { w?.cut('play'); l!.sim = true; } else w?.fly('menu', 3); }, wait);
+      const wait = Math.max(0, (reduced ? 0 : 1100) - (performance.now() - born)); setTimeout(() => { if (dead) return; setReady(true); if (ph.current === 'playing') { w?.cut('play'); l!.sim = true; } else if (!filmed.current && w && !reduced) { filmed.current = true; setFilm(true); w.cut('intro'); w.fly('menu', 5.5); setTimeout(() => { if (!dead) setFilm(false); }, 5000); } else w?.fly('menu', 3); }, wait);
     })();
     return () => { dead = true; l?.stop(); if (world.current === w) world.current = null; w?.dispose(); };
   }, [id, flat, settings.effects, reduced, tries]);
 
   // The scene slides out from behind the menu panel.
   const layout = useCallback(() => { const w = world.current, p = panel.current, r = root.current; if (!w || !r) return; const wide = r.clientWidth > 900; w.side = wide && p ? (p.offsetWidth + 40) / 2 : 0; w.lift = !wide && p ? Math.min(p.offsetHeight, r.clientHeight * 0.8) / 2 : 0; w.margin = { x: 0.02, top: wide ? 0.03 : 0.1, bottom: wide ? 0.03 : matchMedia('(pointer: coarse)').matches ? (meta.pad ? 0.2 : 0.13) : 0.04 }; w.reframe(); }, [meta]);
-  useEffect(() => { layout(); const f = () => layout(); addEventListener('resize', f); return () => removeEventListener('resize', f); }, [phase, look, ready, full, layout]);
+  useEffect(() => { layout(); const f = () => layout(); addEventListener('resize', f); return () => removeEventListener('resize', f); }, [phase, look, ready, full, film, layout]);
 
   const start = useCallback(() => {
     if (!Game.current || !loop.current) return; audio.unlock(); setRes(null); setLook(false); S.sawTutorial(id); const g = (game.current = make(false)); if (import.meta.env.DEV) (window as any).__arcadia = g; endAt.current = 0;
@@ -95,15 +99,15 @@ export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { sco
   }, [pause, resume, toggleFull]);
   useEffect(() => () => { game.current = null; audio.resume(); audio.music(null); }, []);
 
-  const at = (e: React.PointerEvent): [number, number] => { const r = cv.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return world.current ? world.current.unproject(x, y) : [(x / r.width) * W, (y / r.height) * H]; };
+  const at = (e: React.PointerEvent): [number, number] => { const r = cv.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const g = game.current; if (g?.raw) return [x, y]; if (world.current) return world.current.unproject(x, y); const gw = g?.w ?? 540, gh = g?.h ?? 720, k = Math.min(r.width / gw, r.height / gh); return [(x - (r.width - gw * k) / 2) / k, (y - (r.height - gh * k) / 2) / k]; };
   const ptr = (k: 'down' | 'move' | 'up') => (e: React.PointerEvent) => {
     if (k === 'down') cv.current!.setPointerCapture(e.pointerId);
-    if (ph.current === 'playing') { if (hold.current <= 0) game.current?.pointer(k, ...at(e)); return; }
+    if (ph.current === 'playing') { const w = world.current, g = game.current; if (k === 'down' && w && g && hold.current <= 0 && !g.grabs(...at(e))) { peek.current = e.clientX; w.peeking = true; return; } if (peek.current !== null && w) { if (k === 'move') { w.peek = Math.max(-0.9, Math.min(0.9, w.peek - (e.clientX - peek.current) * 0.005)); peek.current = e.clientX; } else if (k === 'up') { peek.current = null; w.peeking = false; } return; } if (hold.current <= 0) g?.pointer(k, ...at(e)); return; }
     if (k === 'down') orbit.current = [e.clientX, e.clientY]; else if (k === 'up') orbit.current = null; else if (orbit.current) { world.current?.orbit(e.clientX - orbit.current[0], e.clientY - orbit.current[1]); orbit.current = [e.clientX, e.clientY]; }
   };
   const TKey = ({ a, label, glyph, style }: { a: Action; label: string; glyph?: string; style?: React.CSSProperties }) => <button className="tkey" style={{ padding: '0 18px', ...style }} aria-label={label} onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.classList.add('held'); if (ph.current === 'playing') game.current?.action(a, true); }} onPointerUp={(e) => { e.currentTarget.classList.remove('held'); game.current?.action(a, false); }} onPointerCancel={(e) => { e.currentTarget.classList.remove('held'); game.current?.action(a, false); }}>{glyph ?? label}</button>;
   const quit = () => { if (leg) leg.onQuit(); else go('/arcade'); };
-  const next = GAMES[(GAMES.findIndex((g) => g.id === id) + 1) % GAMES.length], win = res && ((res.o?.newBest && res.o.prevBest > 0) || res.o?.stamp || (res.r.won && !leg)), noLives = id === 'carrom' || id === 'blockverse', playing = phase === 'playing', won = !!res && ((res.r.stats.wins ?? 0) > 0 || (res.r.won && id !== 'carrom'));
+  const next = GAMES[(GAMES.findIndex((g) => g.id === id) + 1) % GAMES.length], win = res && ((res.o?.newBest && res.o.prevBest > 0) || res.o?.stamp || (res.r.won && !leg)), noLives = id === 'carrom' || id === 'blockverse' || (id === 'slice' && mode !== 'classic'), playing = phase === 'playing', won = !!res && ((res.r.stats.wins ?? 0) > 0 || (res.r.won && id !== 'carrom'));
 
   return <div ref={root} className={`cab ${full ? 'full' : ''} ${flat ? 'flat' : ''}`} data-world={id} data-phase={phase} style={{ '--g': meta.color, '--g-deep': meta.deep, '--face': `"${meta.face}"`, '--hud': `"${hudFace}"` } as any}>
     <canvas key={`${flat}-${settings.effects}-${tries}-${reduced}`} ref={cv} className="game" tabIndex={0} role="application" aria-label={`${meta.name}. ${meta.keys.map(([a, t]) => `${settings.keys[a].map(keyName).join(' or ')}: ${t}`).join('. ')}`} onPointerDown={ptr('down')} onPointerMove={ptr('move')} onPointerUp={ptr('up')} onPointerCancel={ptr('up')} />
@@ -113,11 +117,13 @@ export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { sco
     <div className="cab-top"><button className="round" aria-label={leg ? 'Leave the tour' : 'Back to the arcade'} onClick={quit}><Glyph n="back" /></button><div className="ml-auto flex gap-2">{playing && <button className="round" aria-label="Pause" onClick={() => pause()}><Glyph n="pause" /></button>}{phase === 'paused' && <button className="round" aria-label="Resume" onClick={resume}><Glyph n="play" /></button>}<button className="round" aria-label={settings.muted ? 'Turn sound on' : 'Mute'} aria-pressed={settings.muted} onClick={() => S.setSettings({ muted: !settings.muted })}><Glyph n={settings.muted ? 'mute' : 'sound'} /></button><button className="round" aria-label="Full screen" onClick={toggleFull}><Glyph n="full" /></button><button className="round" aria-label="Settings" onClick={() => { pause(); S.set({ dialog: 'settings' }); }}><Glyph n="gear" /></button></div></div>
 
     <dl className="hud hud-l" hidden={!playing && phase !== 'paused'}><div className="hud-main"><dt>Score</dt><dd className="big" ref={h('score')}>0</dd></div>{!leg && <div className="opt"><dt>Best</dt><dd>{fmt(best)}</dd></div>}{beat && <div><dt>{beat.by}</dt><dd ref={h('beat')}>{fmt(beat.score)}</dd></div>}<div><dt>Time</dt><dd ref={h('time')}>0:00</dd></div></dl>
-    <dl className="hud hud-r" hidden={!playing && phase !== 'paused'}><div className="opt"><dt>Level</dt><dd ref={h('level')}>1</dd></div>{!noLives && <div><dt>Lives</dt><dd ref={h('lives')}>♥♥♥</dd></div>}<div className="opt"><dt>Chain</dt><dd ref={h('combo')}>0</dd></div><div className="opt note"><dt className="sr">Status</dt><dd ref={h('note')} /></div></dl>
+    <dl className="hud hud-r" hidden={!playing && phase !== 'paused'}><div className="opt"><dt>Level</dt><dd ref={h('level')}>1</dd></div>{!noLives && <div><dt>Lives</dt><dd ref={h('lives')}>♥♥♥</dd></div>}<div className="opt"><dt>Chain</dt><dd ref={h('combo')}>0</dd></div>{meta.meter && <div className="meter"><dt>{meta.meter}</dt><dd><i ref={h('meter')} /></dd></div>}<div className="opt note"><dt className="sr">Status</dt><dd ref={h('note')} /></div></dl>
 
-    {phase === 'brief' && !look && <div ref={panel} className="menu"><Icon id={id} size={40} /><h1>{meta.name}</h1><p className="where">{leg ? `${meta.place}, stop ${leg.index + 1} of ${leg.total}. ${leg.seconds} seconds.` : `${meta.country}, ${meta.year.toLowerCase()}`}</p>{beat && <p className="where">Beat {beat.by}: {fmt(beat.score)}</p>}
-      {!leg && <div className="seg" role="radiogroup" aria-label="Mode">{meta.modes.map((m) => <button key={m.id} role="radio" aria-checked={mode === m.id} onClick={() => setMode(m.id)}>{m.name}</button>)}</div>}
+    {film && phase === 'brief' && <div className="film"><p><b>{meta.place}</b><span>{meta.film}</span></p><button className="ghosty" onClick={() => { setFilm(false); world.current?.fly('menu', 1.2); }}>Skip</button></div>}
+    {phase === 'brief' && !look && !film && <div ref={panel} className="menu"><Icon id={id} size={40} /><h1>{meta.name}</h1><p className="where">{leg ? `${meta.place}, stop ${leg.index + 1} of ${leg.total}. ${leg.seconds} seconds.` : `${meta.country}, ${meta.year.toLowerCase()}`}</p>{beat && <p className="where">Beat {beat.by}: {fmt(beat.score)}</p>}
+      {!leg && meta.modes.length > 1 && <div className="seg" role="radiogroup" aria-label="Mode">{meta.modes.map((m) => <button key={m.id} role="radio" aria-checked={mode === m.id} onClick={() => setMode(m.id)}>{m.name}</button>)}</div>}
       {!leg && mode !== 'two' && <div className="seg" role="radiogroup" aria-label="Difficulty">{DIFFICULTY.map((d, i) => <button key={d} role="radio" aria-checked={difficulty === i} onClick={() => S.set({ difficulty: i as 0 | 1 | 2 })}>{d}</button>)}</div>}
+      {!leg && SLOTS[id]?.map((q) => <PickRow key={q.id} game={id} slot={q} />)}
       <Tips steps={meta.steps} /><button className="play" ref={focusQuietly} disabled={!ready} onClick={start}>Start</button>
       {!flat && <button className="ghosty" onClick={() => setLook(true)}>Look around</button>}
       <ul ref={caps} className="keys">{meta.keys.map(([a, t]) => <li key={a}><kbd data-k={settings.keys[a][0]}>{keyName(settings.keys[a][0])}</kbd>{t}</li>)}</ul></div>}
@@ -136,4 +142,10 @@ export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { sco
 function Tips({ steps }: { steps: { title: string; text: string }[] }) {
   const [i, set] = useState(0), s = steps[i];
   return <button className="tips" onClick={() => set((i + 1) % steps.length)} aria-label={`Tip ${i + 1} of ${steps.length}: ${s.title}. ${s.text} Next tip`}><b>{s.title}</b><span>{s.text}</span><i aria-hidden="true">{steps.map((_, k) => <u key={k} className={k === i ? 'on' : ''} />)}</i></button>;
+}
+
+/** One row of unlockable choices. Locked ones say how to earn them. */
+function PickRow({ game, slot }: { game: GameId; slot: Slot }) {
+  const { picks, player, set } = useStore(), now = chosen(game, slot, picks, player), [why, setWhy] = useState(''), many = slot.options.length > 6;
+  return <div className={`picks ${many ? 'many' : ''}`}><div className="pick-h"><span>{slot.name}</span><b>{why || now.name}</b></div><div role="radiogroup" aria-label={slot.name}>{slot.options.map((o) => { const ok = o.open(player); return <button key={o.id} role="radio" aria-checked={o.id === now.id} aria-disabled={!ok} aria-label={ok ? `${o.name}${o.mark ? `, ${o.mark(player).length} stars` : ''}` : `${o.name}, locked. ${o.how}`} style={{ '--sw': o.color || 'transparent' } as any} onClick={() => { if (ok) { setWhy(''); set({ picks: { ...picks, [`${game}.${slot.id}`]: o.id } }); } else setWhy(o.how); }}>{many ? <>{o.id}<small>{ok ? o.mark?.(player) : ''}</small></> : null}{!ok && <i aria-hidden="true" />}</button>; })}</div></div>;
 }
