@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { GAMES, type GameId } from '../data/games';
 import { Globe } from '../ui/Globe';
 import { WorldMap } from '../ui/WorldMap';
+import { Marquee } from '../ui/Twinkle';
 import { Avatar, Counter, Icon, Preview, click, fmt } from '../ui/bits';
 import { Stamp } from '../ui/art';
 import { go, link } from '../ui/router';
@@ -18,7 +19,7 @@ export function Home() {
       <div className="street">{GAMES.map((g) => <article key={g.id} className={`sign-item ${open === g.id ? 'open' : ''}`} style={{ '--g': g.color, '--g-deep': g.deep } as any}><button className="sign-tab" aria-expanded={open === g.id} aria-controls={`s-${g.id}`} onClick={() => { click(); setOpen(g.id); }}><span className="sign">{g.name}</span><Icon id={g.id} size={38} color={open === g.id ? '#12062b' : undefined} light={open === g.id ? 'rgba(255,255,255,.8)' : '#fff'} /></button>
         <div className="sign-body" id={`s-${g.id}`}>{open === g.id && <><Preview id={g.id} /><div className="sign-info"><p className="font-semibold" style={{ color: g.color }}>{g.country}, {g.year}</p><div className="flex flex-wrap items-center gap-4 mt-5"><button className="btn go" style={{ background: g.color }} onClick={() => go('/play/' + g.id)}>Play</button><span className="px text-lg">{player.games[g.id].best ? fmt(player.games[g.id].best) : ''}</span></div></div></>}</div></article>)}</div></section>
 
-    <section className="bulbs"><div className="py-16"><div className="wrap grid lg:grid-cols-[1fr_1.5fr] gap-10 items-center"><div><h2 className="text-[clamp(24px,3.1vw,35px)]">World tour</h2><a className="btn go mt-7" {...link('/tour')}>Start</a></div><WorldMap done={Object.keys(player.stamps) as GameId[]} reached={5} onPick={(g) => go('/passport/' + g)} /></div></div></section>
+    <Marquee><div className="py-16"><div className="wrap grid lg:grid-cols-[1fr_1.5fr] gap-10 items-center"><div><h2 className="text-[clamp(24px,3.1vw,35px)]">World tour</h2><a className="btn go mt-7" {...link('/tour')}>Start</a></div><WorldMap done={Object.keys(player.stamps) as GameId[]} reached={5} twinkle onPick={(g) => go('/passport/' + g)} /></div></div></Marquee>
 
     <section className="wrap py-16 flex flex-wrap items-center gap-x-10 gap-y-5"><a className="flex items-center gap-4 no-underline" style={{ color: 'var(--text)' }} {...link('/profile')}><Avatar i={player.avatar} size={52} /><span><b className="block">{player.name}</b><span className="muted text-sm">{titleOf(lv.level)}, level {lv.level}</span></span></a><dl className="flex gap-8 m-0">{([['Games', n], ['Badges', Object.keys(player.achievements).length], ['Stamps', Object.keys(player.stamps).length]] as const).map(([k, v]) => <div key={k}><dd className="text-2xl m-0"><Counter to={v} /></dd><dt className="muted text-[13px]">{k}</dt></div>)}</dl><div className="flex gap-3 md:ml-auto"><a className="btn small" {...link('/arcade')}>Challenges</a><a className="btn small" {...link('/ranks')}>Rankings</a></div></section>
 
