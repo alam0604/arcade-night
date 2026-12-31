@@ -64,7 +64,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   body:has(.cab) .nav-links { display: none; }
   .nav-links { margin: 0 !important; position: fixed; inset: auto 0 0 0; background: var(--deep); display: flex; justify-content: space-around; z-index: 40; border-top: 2px solid var(--raise); padding-bottom: env(safe-area-inset-bottom); }
   .nav a.link { font-size: 13px; padding: 14px 6px 11px; min-height: 48px; }
-  .page { padding-bottom: 76px; }
+  .page { padding-bottom: 76px; } .page:has(.cab) { padding-bottom: 0; }
 }
 
 /* Hero */
@@ -124,7 +124,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (max-width: 640px) { .pin { width: 44px; height: 44px; } .pin span { display: none; } .pin.active span { display: block; } }
 
 /* Cabinet: the world fills the screen, everything else floats over it */
-.cab { position: relative; height: calc(100svh - 68px); min-height: 480px; overflow: hidden; background: var(--g-deep); --panel: rgba(12,8,36,.84); --pi: #fff; --pm: #c9c0ea; --bt: var(--g); --bi: #14061f; --ch: rgba(255,255,255,.12); --on: rgba(255,255,255,.95); --oni: #14061f; font-size: 15px; }
+.cab { position: relative; height: calc(100svh - 68px); min-height: 420px; overflow: hidden; background: var(--g-deep); --panel: rgba(12,8,36,.84); --pi: #fff; --pm: #c9c0ea; --bt: var(--g); --bi: #14061f; --ch: rgba(255,255,255,.12); --on: rgba(255,255,255,.95); --oni: #14061f; font-size: 15px; }
 .cab.full { position: fixed; inset: 0; z-index: 60; height: 100svh; }
 .cab canvas.game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; outline: none; }
 .cab[data-phase='brief'] canvas.game, .cab[data-phase='over'] canvas.game { cursor: grab; }
@@ -164,6 +164,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   [data-world='carrom'] .menu:not(.mid) { border-radius: 60px 60px 4px 4px; padding-top: 30px; } .menu > svg { display: none; } .tips { min-height: 0; } .total { font-size: 54px; }
   .cab-top { inset: 8px 8px auto; } .round { width: 44px; height: 44px; } .hud { top: 58px; padding: 7px 12px; min-width: 0; } .hud-l { left: 8px; grid-auto-flow: column; gap: 16px; align-items: end; } .hud-r { right: 8px; } .hud .opt { display: none; } .hud dt { display: none; } .hud .big { font-size: 28px; } .hud dd { font-size: 18px; }
 }
+@media (max-height: 720px) and (min-width: 901px) { .menu { gap: 8px; padding: 18px 22px; top: calc(50% + 6px); max-height: calc(100% - 24px); --h: 28px !important; } .menu > svg, .keys { display: none; } .tips { min-height: 0; } .play { min-height: 46px; } [data-world='carrom'] .menu:not(.mid) { border-radius: 80px 80px 4px 4px; padding-top: 30px; } [data-world='blockverse'] { --panel: linear-gradient(157deg, #c8261f 0 26px, #f0dfb8 27px); } [data-world='blockverse'] .menu h1, [data-world='blockverse'] .menu h2 { margin-top: 12px; } }
 
 /* Portals */
 .portal { position: absolute; inset: 0; z-index: 20; overflow: hidden; perspective: 1500px; } .portal.open { pointer-events: none; } .portal .pa, .portal .pb { position: absolute; top: 0; bottom: 0; width: 50.2%; transition: transform 1.15s cubic-bezier(.7,0,.2,1), opacity .5s .8s; } .portal .pa { left: 0; } .portal .pb { right: 0; }
