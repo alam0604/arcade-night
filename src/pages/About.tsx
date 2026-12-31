@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { link } from '../ui/router';
 const Part = ({ h, children }: { h: string; children: ReactNode }) => <section className="grid lg:grid-cols-[1fr_1.7fr] gap-x-12 gap-y-4 mt-8"><h2 className="text-xl">{h}</h2><div className="grid gap-4 max-w-[68ch]">{children}</div></section>;
 export function About() {
-  return <div className="wrap py-14"><h1 className="text-[clamp(26px,4.2vw,50px)]">About</h1><p className="text-xl mt-6">{ENDLESS ? 'Seven games. No levels, no finish line. Each run starts gently and never stops getting harder.' : 'Seven games from seven places, joined into one trip.'}</p>
+  return <div className="wrap py-14"><h1 className="text-[clamp(26px,4.2vw,50px)]">About</h1><p className="text-xl mt-6">{ENDLESS ? 'Six games. No levels, no finish line. Each run starts gently and never stops getting harder.' : 'Six games from six places, joined into one trip.'}</p>
     <Part h="Inspiration"><p>One more go, in every language.</p></Part>
     <Part h="Culture"><p>Games shared across countries and generations.</p></Part>
     <Part h="What is new"><p>{ENDLESS ? 'One fair score and a passport.' : <>One fair score, a passport, and <a {...link('/booth')}>booth mode</a>.</>}</p></Part>

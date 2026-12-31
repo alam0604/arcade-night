@@ -22,7 +22,7 @@ import { go } from './router';
 export interface Leg { seconds: number; index: number; total: number; difficulty?: 0 | 1 | 2; onDone: (r: Result, o: Outcome | null) => void; onQuit: () => void; booth?: boolean }
 const keyName = (k: string) => k.replace(/^Key|^Digit/, '').replace('Arrow', '').replace('ShiftLeft', 'Shift');
 const focusQuietly = (el: HTMLElement | null) => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus({ preventScroll: true }); } };
-const END: Record<GameId, [string, string]> = { invaders: ['The city holds', 'The city falls'], carrom: ['Board won', 'Board lost'], blockverse: ['Shift complete', 'Machine jammed'], serpent: ['Well grown', 'The grass goes quiet'], prism: ['Lights up', 'Last ball'], slice: ['The stars settle', 'The spell breaks'], wings: ['A graceful landing', 'The paper rests'] };
+const END: Record<GameId, [string, string]> = { invaders: ['The city holds', 'The city falls'], blockverse: ['Shift complete', 'Machine jammed'], serpent: ['Well grown', 'The grass goes quiet'], prism: ['Lights up', 'Last ball'], slice: ['The stars settle', 'The spell breaks'], wings: ['A graceful landing', 'The paper rests'] };
 
 const openNow = (id: GameId, p: Parameters<Slot['options'][0]['open']>[0]) => (SLOTS[id] ?? []).flatMap((q) => q.options.filter((o) => o.how && o.open(p)).map((o) => o.name));
 /** Worlds that dress their own screens: words float in the scene, and the result is drawn inside it. */
@@ -55,7 +55,7 @@ export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { sco
   }, [beat, id]);
   const finish = useCallback((g: BaseGame) => {
     loop.current!.sim = false; send('finish'); audio.music(null); if (!OWN.includes(id)) world.current?.fly('menu', 2.4);
-    const friendly = mode === 'two', r: Result = { game: id, mode, difficulty: diff, score: Math.floor(g.score), seconds: Math.round(g.elapsed), maxCombo: g.maxCombo, level: g.level, won: g.won, stats: { ...g.stats }, at: Date.now(), tour: !!leg, friendly };
+    const r: Result = { game: id, mode, difficulty: diff, score: Math.floor(g.score), seconds: Math.round(g.elapsed), maxCombo: g.maxCombo, level: g.level, won: g.won, stats: { ...g.stats }, at: Date.now(), tour: !!leg };
     const had = openNow(id, useStore.getState().player), o = leg?.booth ? null : useStore.getState().record(r, leg?.seconds); if (o?.stamp) audio.sfx('stamp'); if (g.won || o?.newBest) world.current?.celebrate(); setRes({ r, o, fresh: openNow(id, useStore.getState().player).filter((n) => !had.includes(n)) });
   }, [id, mode, diff, leg]);
   const finishRef = useRef(finish); finishRef.current = finish; const hudRef = useRef(paintHud); hudRef.current = paintHud;
@@ -122,7 +122,7 @@ export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { sco
   };
   const TKey = ({ a, label, glyph, style }: { a: Action; label: string; glyph?: string; style?: React.CSSProperties }) => <button className="tkey" style={{ padding: '0 18px', ...style }} aria-label={label} onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.classList.add('held'); if (ph.current === 'playing') game.current?.action(a, true); }} onPointerUp={(e) => { e.currentTarget.classList.remove('held'); game.current?.action(a, false); }} onPointerCancel={(e) => { e.currentTarget.classList.remove('held'); game.current?.action(a, false); }}>{glyph ?? label}</button>;
   const quit = () => { if (leg) leg.onQuit(); else go('/arcade'); };
-  const next = GAMES[(GAMES.findIndex((g) => g.id === id) + 1) % GAMES.length], win = res && ((res.o?.newBest && res.o.prevBest > 0) || res.o?.stamp || (res.r.won && !leg)), noLives = (id === 'carrom' && !ENDLESS) || id === 'blockverse' || (id === 'slice' && mode !== 'classic' && !ENDLESS), playing = phase === 'playing', won = !!res && ((res.r.stats.wins ?? 0) > 0 || (res.r.won && id !== 'carrom'));
+  const next = GAMES[(GAMES.findIndex((g) => g.id === id) + 1) % GAMES.length], win = res && ((res.o?.newBest && res.o.prevBest > 0) || res.o?.stamp || (res.r.won && !leg)), noLives = id === 'blockverse' || (id === 'slice' && mode !== 'classic' && !ENDLESS), playing = phase === 'playing', won = !!res && ((res.r.stats.wins ?? 0) > 0 || res.r.won);
 
   return <div ref={root} className={`cab ${full ? 'full' : ''} ${flat ? 'flat' : ''}`} data-world={id} data-phase={phase} style={{ '--g': meta.color, '--g-deep': meta.deep, '--face': `"${meta.face}"`, '--hud': `"${hudFace}"` } as any}>
     <canvas key={`${flat}-${settings.effects}-${tries}-${reduced}`} ref={cv} className="game" tabIndex={0} role="application" aria-label={`${meta.name}. ${meta.keys.map(([a, t]) => `${settings.keys[a].map(keyName).join(' or ')}: ${t}`).join('. ')}`} onPointerDown={ptr('down')} onPointerMove={ptr('move')} onPointerUp={ptr('up')} onPointerCancel={ptr('up')} />
@@ -149,7 +149,7 @@ export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { sco
     {id === 'slice' && phase === 'brief' && !film && <aside className="mixes"><h2>Cut together</h2><Pairs icons={icons} names /></aside>}
     {!OWN.includes(id) && phase === 'brief' && !look && !film && <div ref={panel} className="menu"><Icon id={id} size={40} /><h1>{meta.name}</h1><p className="where">{leg ? `${meta.place}, stop ${leg.index + 1} of ${leg.total}. ${leg.seconds} seconds.` : `${meta.country}, ${meta.year.toLowerCase()}`}</p>{beat && <p className="where">Beat {beat.by}: {fmt(beat.score)}</p>}
       {!leg && meta.modes.length > 1 && <div className="seg" role="radiogroup" aria-label="Mode">{meta.modes.map((m) => <button key={m.id} role="radio" aria-checked={mode === m.id} onClick={() => setMode(m.id)}>{m.name}</button>)}</div>}
-      {!leg && !ENDLESS && mode !== 'two' && <div className="seg" role="radiogroup" aria-label="Difficulty">{DIFFICULTY.map((d, i) => <button key={d} role="radio" aria-checked={difficulty === i} onClick={() => S.set({ difficulty: i as 0 | 1 | 2 })}>{d}</button>)}</div>}
+      {!leg && !ENDLESS && <div className="seg" role="radiogroup" aria-label="Difficulty">{DIFFICULTY.map((d, i) => <button key={d} role="radio" aria-checked={difficulty === i} onClick={() => S.set({ difficulty: i as 0 | 1 | 2 })}>{d}</button>)}</div>}
       {!leg && SLOTS[id]?.map((q) => <PickRow key={q.id} game={id} slot={q} />)}
       <Tips steps={meta.steps} /><button className="play" ref={focusQuietly} disabled={!ready} onClick={start}>Start</button>
       {!flat && <button className="ghosty" onClick={() => setLook(true)}>Look around</button>}
@@ -166,8 +166,8 @@ export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { sco
       {!!(res.o?.achievements.length || res.fresh?.length) && <p className="won">{[...(res.o?.achievements ?? []).map((a) => a.name), ...(res.fresh ?? []).map((n) => `${n} blade`)].slice(0, 4).join(', ')}</p>}
       {res.o?.stamp && <div className="stamped"><Stamp id={id} at={res.r.at} size={84} animate /></div>}
       {leg ? <button className="play" ref={focusQuietly} onClick={() => leg.onDone(res.r, res.o)}>{leg.index + 1 < leg.total ? 'Travel on' : 'Result'}</button> : <><button className="play" ref={focusQuietly} onClick={start}>Play again</button><div className="lines"><div><button onClick={toMenu}>Blades</button><button onClick={() => setShare(true)}>Challenge</button><button onClick={() => go('/passport/' + id)}>Story</button></div></div></>}</div>}
-    {!OWN.includes(id) && phase === 'over' && res && <div ref={panel} className="menu" aria-live="polite">{win && flat && <Confetti />}<h2>{res.r.friendly ? 'Good game' : ENDLESS && id === 'carrom' ? 'The lamp goes out' : ENDLESS && id === 'prism' ? 'The wall wins' : id === 'carrom' && !won && res.r.won ? 'Time' : END[id][won ? 0 : 1]}</h2>{res.o?.newBest && <p className="where">{res.o.prevBest ? 'New record' : 'First score'}</p>}<div className="total"><Counter to={res.r.score} /></div>
-      <p className="where">{res.o && !res.r.friendly && <><b>{res.o.norm}</b> of 1,000. +{res.o.xp} XP</>}{res.r.friendly && 'Not ranked'}</p>
+    {!OWN.includes(id) && phase === 'over' && res && <div ref={panel} className="menu" aria-live="polite">{win && flat && <Confetti />}<h2>{ENDLESS && id === 'prism' ? 'The wall wins' : END[id][won ? 0 : 1]}</h2>{res.o?.newBest && <p className="where">{res.o.prevBest ? 'New record' : 'First score'}</p>}<div className="total"><Counter to={res.r.score} /></div>
+      <p className="where">{res.o && <><b>{res.o.norm}</b> of 1,000. +{res.o.xp} XP</>}</p>
       {res.o?.stamp && <div className="stamped"><Stamp id={id} at={res.r.at} size={104} animate /><span>Passport stamped</span></div>}
       {leg ? <button className="play" ref={focusQuietly} onClick={() => leg.onDone(res.r, res.o)}>{leg.index + 1 < leg.total ? 'Travel on' : 'Result'}</button> : <><button className="play" ref={focusQuietly} onClick={start}>Play again</button><div className="pairs"><button className="ghosty" onClick={() => setShare(true)}>Challenge</button><button className="ghosty" onClick={() => send('brief')}>Menu</button><button className="ghosty" onClick={() => go('/passport/' + id)}>Story</button><button className="ghosty" onClick={() => go('/play/' + next.id)}>Next</button></div></>}</div>}
 

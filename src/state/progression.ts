@@ -4,7 +4,7 @@ import { ENDLESS } from '../data/edition';
 import { allOpen } from '../data/picks';
 import { mulberry } from '../engine/base';
 
-export interface Result { game: GameId; mode: string; difficulty: 0 | 1 | 2; score: number; seconds: number; maxCombo: number; level: number; won: boolean; stats: Record<string, number>; at: number; tour?: boolean; friendly?: boolean }
+export interface Result { game: GameId; mode: string; difficulty: 0 | 1 | 2; score: number; seconds: number; maxCombo: number; level: number; won: boolean; stats: Record<string, number>; at: number; tour?: boolean }
 export interface GameRecord { plays: number; best: number; bestNorm: number; seconds: number; wins: number; history: { score: number; norm: number; at: number }[] }
 export interface Player {
   id: string; name: string; avatar: number; xp: number;
@@ -41,8 +41,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'combo', name: 'Combo King', text: 'Reach a combo of 30 in any game', icon: 'star', test: (_, r) => (r?.maxCombo ?? 0) >= 30 },
   { id: 'boss', name: 'Neon Legend', text: 'Defeat a boss in Neon Invaders', icon: 'invaders', test: (_, r) => S(r, 'invaders', 'bosses') >= 1 },
   { id: 'boss2', name: 'Lantern Bearer', text: 'Defeat two bosses in one run', icon: 'invaders', test: (_, r) => S(r, 'invaders', 'bosses') >= 2 },
-  { id: 'royal', name: 'Royal Champion', text: 'Win a board of Royal Strike', icon: 'carrom', test: (_, r) => S(r, 'carrom', 'wins') >= 1 },
-  { id: 'queen', name: 'Queen Covered', text: 'Pocket and cover the queen', icon: 'carrom', test: (_, r) => S(r, 'carrom', 'queens') >= 1 && !r?.friendly },
   { id: 'quad', name: 'Four Square', text: 'Clear four rows at once in Blockverse', icon: 'blockverse', test: (_, r) => S(r, 'blockverse', 'quads') >= 1 },
   { id: 'lines', name: 'Crystal Order', text: 'Clear 40 rows in one run', icon: 'blockverse', test: (_, r) => S(r, 'blockverse', 'lines') >= 40 },
   { id: 'long', name: 'Sea Dragon', text: 'Grow Serpent to length 30', icon: 'serpent', test: (_, r) => S(r, 'serpent', 'length') >= 30 },
@@ -67,7 +65,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'master', name: 'Arcade Master', text: 'Earn every other achievement', icon: 'star', test: (p) => ACHIEVEMENTS.every((a) => a.id === 'master' || p.achievements[a.id]) },
 ];
 /** Badges about levels, boards, modes and tours do not exist on the endless site. */
-if (ENDLESS) { const gone = new Set(['royal', 'glass', 'survive', 'borrowed', 'tour', 'tour3']); for (let i = ACHIEVEMENTS.length; i--;) if (gone.has(ACHIEVEMENTS[i].id)) ACHIEVEMENTS.splice(i, 1); const say = (id: string, name: string, text: string) => Object.assign(ACHIEVEMENTS.find((a) => a.id === id)!, { name, text }); say('queen', 'Queen Down', 'Pocket the queen'); say('moonlit', 'Moonlight Traveller', 'Pass 60 obstacles in one flight'); }
+if (ENDLESS) { const gone = new Set(['glass', 'survive', 'borrowed', 'tour', 'tour3']); for (let i = ACHIEVEMENTS.length; i--;) if (gone.has(ACHIEVEMENTS[i].id)) ACHIEVEMENTS.splice(i, 1); const say = (id: string, name: string, text: string) => Object.assign(ACHIEVEMENTS.find((a) => a.id === id)!, { name, text }); say('moonlit', 'Moonlight Traveller', 'Pass 60 obstacles in one flight'); }
 export const plays = (p: Player) => GAMES.reduce((n, g) => n + p.games[g.id].plays, 0);
 
 export interface Challenge { id: string; game: GameId; text: string; goal: number; xp: number; read: (r: Result) => number }
@@ -77,7 +75,6 @@ const DAILY: Tpl[] = [
   ['invaders', 'Shoot down {n} invaders in one run', [60, 90, 120], st('kills')], ['invaders', 'Reach a chain of {n}', [20, 30, 40], (r) => r.maxCombo], ['invaders', 'Defeat a boss', [1], st('bosses')],
   ['blockverse', 'Clear {n} rows in one run', [15, 25, 30], st('lines')], ['blockverse', 'Clear four rows at once', [1], st('quads')], ['blockverse', 'Place {n} crystals', [60, 80], st('pieces')],
   ['serpent', 'Eat {n} orbs in one run', [20, 30, 40], st('orbs')], ['serpent', 'Reach length {n}', [18, 24], st('length')], ['serpent', 'Catch {n} golden orbs', [2, 3], st('gold')],
-  ['carrom', 'Pocket {n} of your coins on one board', [4, 6], st('coins')], ['carrom', 'Cover the queen', [1], st('queens')],
   ['prism', 'Break {n} bricks in one run', [80, 120, 160], st('bricks')], ['prism', 'Catch {n} power-ups', [4, 6], st('powers')], ['prism', 'Clear {n} levels', [2], st('levels')],
 ];
 const NEW_DAILY: Tpl[] = [
@@ -87,10 +84,10 @@ const NEW_DAILY: Tpl[] = [
 DAILY.push(...NEW_DAILY);
 const WEEKLY: Tpl[] = [
   ['invaders', 'Defeat {n} bosses in one run', [2], st('bosses')], ['blockverse', 'Clear {n} rows in one run', [60], st('lines')], ['serpent', 'Reach length {n}', [45], st('length')],
-  ['carrom', 'Win a board on Hard', [1], (r) => (r.difficulty === 2 ? r.stats.wins ?? 0 : 0)], ['prism', 'Clear {n} levels in one run', [5], st('levels')],
+  ['prism', 'Clear {n} levels in one run', [5], st('levels')],
   ['slice', 'Reach {n} Awakenings in one run', [3], st('awakenings')], ['wings', 'Fly {n} metres', [900], st('x_distance')], 
 ];
-if (ENDLESS) { const drop = (l: Tpl[]) => { for (let i = l.length; i--;) if (/level|on Hard|on one board/.test(l[i][1])) l.splice(i, 1); }; drop(DAILY); drop(WEEKLY); DAILY.push(['carrom', 'Pocket {n} coins in one run', [10, 15], st('coins')]); DAILY.find((t) => t[1] === 'Cover the queen')![1] = 'Pocket the queen'; }
+if (ENDLESS) { const drop = (l: Tpl[]) => { for (let i = l.length; i--;) if (/level/.test(l[i][1])) l.splice(i, 1); }; drop(DAILY); drop(WEEKLY); }
 export const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
 const make = (t: Tpl, id: string, rnd: () => number, xp: number): Challenge => { const goal = t[2][(rnd() * t[2].length) | 0]; return { id, game: t[0], text: t[1].replace('{n}', String(goal)), goal, xp, read: t[3] }; };
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -108,12 +105,12 @@ export interface Outcome { norm: number; xp: number; newBest: boolean; prevBest:
 
 export function applyResult(p0: Player, r: Result, now: Date, par = GAME[r.game].par): { player: Player; out: Outcome } {
   const p: Player = { ...p0, games: { ...p0.games }, totals: { ...p0.totals }, achievements: { ...p0.achievements }, stamps: { ...p0.stamps }, postcards: { ...p0.postcards }, challenges: { ...p0.challenges } };
-  const old = p.games[r.game], norm = r.friendly ? 0 : normalize(r.score, par);
-  const newBest = !r.friendly && !r.tour && r.score > old.best;
+  const old = p.games[r.game], norm = normalize(r.score, par);
+  const newBest = !r.tour && r.score > old.best;
   p.games[r.game] = {
     plays: old.plays + 1, seconds: old.seconds + r.seconds, wins: old.wins + (r.stats.wins ?? 0),
-    best: newBest ? r.score : old.best, bestNorm: r.friendly ? old.bestNorm : Math.max(old.bestNorm, norm),
-    history: r.friendly ? old.history : [...old.history, { score: r.score, norm, at: r.at }].slice(-30),
+    best: newBest ? r.score : old.best, bestNorm: Math.max(old.bestNorm, norm),
+    history: [...old.history, { score: r.score, norm, at: r.at }].slice(-30),
   };
   for (const [k, v] of Object.entries(r.stats)) if (k.startsWith('x_')) p.totals[`${r.game}.${k}`] = Math.max(p.totals[`${r.game}.${k}`] ?? 0, v); else if (k !== 'length' && k !== 'balls') p.totals[`${r.game}.${k}`] = (p.totals[`${r.game}.${k}`] ?? 0) + v;
   p.totals.maxCombo = Math.max(p.totals.maxCombo ?? 0, r.maxCombo);
@@ -122,7 +119,7 @@ export function applyResult(p0: Player, r: Result, now: Date, par = GAME[r.game]
   let xp = 20 + Math.round(norm / 4) + (newBest && old.best > 0 ? 30 : 0);
   const stamp = !p.stamps[r.game]; if (stamp) { p.stamps[r.game] = r.at; xp += 60; }
   const postcard = !p.postcards[r.game] && norm >= 500; if (postcard) { p.postcards[r.game] = r.at; xp += 60; }
-  const done = r.friendly ? [] : [...dailyChallenges(now), weeklyChallenge(now)].filter((c) => c.game === r.game && !p.challenges[c.id] && c.read(r) >= c.goal);
+  const done = [...dailyChallenges(now), weeklyChallenge(now)].filter((c) => c.game === r.game && !p.challenges[c.id] && c.read(r) >= c.goal);
   for (const c of done) { p.challenges[c.id] = r.at; xp += c.xp; }
   const got = grantAchievements(p, r.at, r); xp += got.length * 50;
   p.xp += xp;

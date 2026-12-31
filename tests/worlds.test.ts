@@ -95,8 +95,8 @@ describe('Paper Wings', () => {
   });
 });
 
-describe('seven worlds together', () => {
-  it('lists every game once and knows the booth route', () => { expect(new Set(ALL).size).toBe(7); for (const id of BOOTH) expect(GAME[id]).toBeTruthy(); });
+describe('six worlds together', () => {
+  it('lists every game once and knows the booth route', () => { expect(new Set(ALL).size).toBe(6); for (const id of BOOTH) expect(GAME[id]).toBeTruthy(); });
   it('opens an older save with five games', () => { const m = mergeSave({ player: { xp: 90, games: { prism: { best: 9 } }, tours: [{ at: 1, total: 3100, norms: {}, seconds: 9 }] } }, useStore.getState()); expect(m.player.games.wings.plays).toBe(0); expect(m.player.games.prism.best).toBe(9); expect(m.picks).toEqual({}); });
   it('uses the same titles for short and long tours', () => { expect(tourRank(4500, 5)).toBe(tourRank(8100, 9)); expect(tourRank(0, 9)).toBe('Rookie'); });
   it('falls back to a free choice when a pick is locked', () => { const p = newPlayer('a'); expect(chosen('wings', SLOTS.wings![0], { 'wings.paper': 'sakura' }, p).id).toBe('ivory'); p.totals['wings.frags'] = 60; expect(loadout('wings', { 'wings.paper': 'sakura', 'wings.print': 'gone' }, p)).toEqual({ paper: 'sakura', print: 'plain' }); });

@@ -11,12 +11,12 @@ export const DEFAULT_KEYS: KeyMap = { left: ['ArrowLeft', 'KeyA'], right: ['Arro
 export interface Settings { master: number; sfx: number; music: number; ambienceVol: number; ambience: Ambience; muted: boolean; motion: 'auto' | 'reduced' | 'full'; effects: 'auto' | 'low' | 'medium' | 'high'; leftHanded: boolean; keys: KeyMap }
 export const THEMES = [
   { id: 'midnight', name: 'Midnight', how: 'Yours from the start', c: ['#0b0824', '#8b5cff', '#3df0ff', '#ff3d9a'] },
-  { id: 'sakura', name: 'Night Sakura', how: 'Reach level 3', c: ['#230a24', '#ff6fae', '#ffd1e3', '#b98cff'] },
-  { id: 'aurora', name: 'Aurora', how: 'Reach level 6', c: ['#04181f', '#2be8a0', '#7de3ff', '#c58bff'] },
-  { id: 'marigold', name: 'Marigold', how: 'Win a board of Royal Strike', c: ['#2a0f16', '#ffb03d', '#ffe3a1', '#ff5a5f'] },
+  { id: 'sakura', name: 'Night Sakura', how: ENDLESS ? 'Earn 339 XP' : 'Reach level 3', c: ['#230a24', '#ff6fae', '#ffd1e3', '#b98cff'] },
+  { id: 'aurora', name: 'Aurora', how: ENDLESS ? 'Earn 1,342 XP' : 'Reach level 6', c: ['#04181f', '#2be8a0', '#7de3ff', '#c58bff'] },
+  { id: 'marigold', name: 'Marigold', how: 'Reach an Astral Awakening', c: ['#2a0f16', '#ffb03d', '#ffe3a1', '#ff5a5f'] },
   { id: 'phosphor', name: 'Phosphor 1978', how: 'A secret. An old code still works here', c: ['#031006', '#39ff6a', '#b6ffc6', '#39ff6a'] },
 ] as const;
-export const themeUnlocked = (id: string, p: Player, secret: boolean) => { const l = levelOf(p.xp).level; return id === 'midnight' || (id === 'sakura' && l >= 3) || (id === 'aurora' && l >= 6) || (id === 'marigold' && !!p.achievements.royal) || (id === 'phosphor' && secret); };
+export const themeUnlocked = (id: string, p: Player, secret: boolean) => { const l = levelOf(p.xp).level; return id === 'midnight' || (id === 'sakura' && l >= 3) || (id === 'aurora' && l >= 6) || (id === 'marigold' && !!p.achievements.awakened) || (id === 'phosphor' && secret); };
 
 export interface Toast { id: number; kind: 'badge' | 'level' | 'challenge' | 'postcard' | 'info'; title: string; text: string; icon?: GameId | 'star' }
 interface State {
@@ -62,7 +62,7 @@ export const useStore = create<State>()(
       player: newPlayer(uid()), board: [], settings: settings0, theme: 'midnight', secret: false, onboarded: false, tutorials: {}, difficulty: 1, picks: {}, toasts: [], dialog: null,
       record: (r, legSeconds) => {
         const { player, out } = applyResult(get().player, r, new Date(r.at), legSeconds ? legPar(r.game, legSeconds) : undefined);
-        const board = r.friendly || r.score <= 0 || r.tour ? get().board : addEntry(get().board, { id: uid(), player: player.id, name: player.name, avatar: player.avatar, board: r.game, score: r.score, norm: out.norm, at: r.at });
+        const board = r.score <= 0 || r.tour ? get().board : addEntry(get().board, { id: uid(), player: player.id, name: player.name, avatar: player.avatar, board: r.game, score: r.score, norm: out.norm, at: r.at });
         set({ player, board }); announce(out, r.game === 'slice' || r.game === 'wings'); return out;
       },
       finishTour: (t) => {

@@ -5,8 +5,6 @@ import Blockverse, { COLS, ROWS, fits, fullRows, gravity, lineScore, newGrid, re
 import Serpent, { isReverse, wrap } from '../src/games/serpent';
 import Prism, { LEVELS, buildLevel, chainMult, paddleBounce } from '../src/games/prism';
 import Invaders, { FORMATIONS, comboMult, formationPos, isBossWave } from '../src/games/invaders';
-import Carrom, { POCKETS, disc, rack, stepDiscs } from '../src/games/carrom';
-import { newMatch, resolveStrike } from '../src/games/carromRules';
 import { nextPhase } from '../src/engine/session';
 import { env, run } from './helpers';
 
@@ -47,27 +45,6 @@ describe('Neon Invaders', () => {
   it('brings a boss every third wave', () => { expect([1, 2, 3, 4, 5, 6].filter(isBossWave)).toEqual([3, 6]); const g = new Invaders(opt(), env()); g.wave = 2; g.startWave(); expect(g.boss).not.toBeNull(); });
   it('raises the multiplier with the chain', () => { expect(comboMult(5)).toBe(1); expect(comboMult(6)).toBe(2); expect(comboMult(999)).toBe(8); });
   it('nova clears enemy fire and spends a charge', () => { const g = new Invaders(opt(), env()); g.foeShots[0].on = true; g.useNova(); expect(g.nova).toBe(0); expect(g.foeShots.some((s) => s.on)).toBe(false); });
-});
-
-describe('Royal Strike rules', () => {
-  const s = (o = {}) => ({ ...newMatch(), ...o });
-  it('keeps the turn after pocketing your own coin, passes it otherwise', () => { expect(resolveStrike(s(), ['W']).state).toMatchObject({ turn: 0, left: [8, 9] }); expect(resolveStrike(s(), []).state.turn).toBe(1); expect(resolveStrike(s(), ['B']).state).toMatchObject({ turn: 1, left: [9, 8] }); });
-  it('returns coins and adds a penalty when the striker falls', () => { const r = resolveStrike(s({ left: [6, 9] }), ['W', 'S']); expect(r.foul).toBeTruthy(); expect(r.state).toMatchObject({ turn: 1, left: [7, 9] }); expect(r.back).toEqual(['W', 'W']); });
-  it('has no penalty coin to return on an opening foul', () => { const r = resolveStrike(s(), ['S']); expect(r.state.left).toEqual([9, 9]); expect(r.back).toEqual([]); });
-  it('covers the queen in the same strike or the next one', () => { expect(resolveStrike(s({ left: [5, 9] }), ['Q', 'W']).state.queen).toBe(0); const p = resolveStrike(s({ left: [5, 9] }), ['Q']); expect(p.state).toMatchObject({ queen: 'pending', turn: 0 }); expect(resolveStrike(p.state, ['W']).covered).toBe(true); });
-  it('returns an uncovered queen', () => { const r = resolveStrike(s({ left: [5, 9], queen: 'pending' }), []); expect(r.back).toEqual(['Q']); expect(r.state).toMatchObject({ queen: 'board', turn: 1 }); });
-  it('will not let the last coin go before the queen', () => { const r = resolveStrike(s({ left: [1, 9] }), ['W']); expect(r.winner).toBeNull(); expect(r.state.left[0]).toBe(1); expect(r.foul).toBeTruthy(); });
-  it('wins when the last coin covers the queen', () => { expect(resolveStrike(s({ left: [1, 4] }), ['Q', 'W']).winner).toBe(0); });
-  it('lets a player lose by clearing the other side', () => { expect(resolveStrike(s({ left: [3, 1], queen: 1 }), ['B']).winner).toBe(1); });
-});
-
-describe('Royal Strike physics', () => {
-  it('racks nineteen coins without overlaps', () => { const r = rack(); expect(r).toHaveLength(19); expect(r.filter((d) => d.kind === 'W')).toHaveLength(9); for (const a of r) for (const b of r) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(21); });
-  it('slows to a stop and stays on the board', () => { const d = disc('S', 270, 500); d.vx = 900; d.vy = -700; let n = 0; while (stepDiscs([d], 1 / 120) && n < 2000) n++; expect(n).toBeLessThan(2000); expect(d.vx).toBe(0); expect(d.x).toBeGreaterThan(34); expect(d.x).toBeLessThan(506); });
-  it('pockets a coin rolled at a corner', () => { const d = disc('W', 100, 190); const [px, py] = POCKETS[0]; const l = Math.hypot(px - 100, py - 190); d.vx = ((px - 100) / l) * 400; d.vy = ((py - 190) / l) * 400; for (let i = 0; i < 200; i++) stepDiscs([d], 1 / 120); expect(d.on).toBe(false); });
-  it('never loses or duplicates a coin over whole boards', () => {
-    for (let seed = 1; seed <= 6; seed++) { const g = new Carrom({ mode: 'ai', difficulty: 1 }, env(seed)); for (let i = 0; i < 120 * 200 && !g.over; i++) { BOTS.carrom(g); g.step(1 / 120); if (g.phase !== 'roll') { expect(g.discs.filter((d) => d.on && d.kind === 'W')).toHaveLength(g.match.left[0]); expect(g.discs.filter((d) => d.on && d.kind === 'B')).toHaveLength(g.match.left[1]); } } expect(g.over).toBe(true); }
-  }, 60000);
 });
 
 describe('every game, played by a bot', () => {

@@ -35,7 +35,7 @@ JetBrains tools used: _fill in what you used and what each one did._
 
 **Approach.** Five games that most visitors already half know, capped at 45 seconds each. Every score is converted to the same 1,000-point scale, where par is 500 and gains shrink above it, so a visitor who is good at one thing cannot win on that alone. The machine runs without staff: attract loop, initials, play, result, and a reset after 25 idle seconds on the result or 45 anywhere else.
 
-**Evidence that it works.** Bots play complete games in the test suite. Carrom boards are checked on every step so that no coin is lost or duplicated.
+**Evidence that it works.** Bots play complete games in the test suite.
 
 **Not yet known.** It has not been tried with a real queue. Pars were set from bot runs and judgement.
 

@@ -5,7 +5,6 @@ import { SPRITES } from '../games/sprites';
 import { useStore } from '../state/store';
 import { audio } from '../engine/audio';
 import invaders from '../assets/invaders.webp';
-import carrom from '../assets/carrom.webp';
 import blockverse from '../assets/blockverse.webp';
 import serpent from '../assets/serpent.webp';
 import prism from '../assets/prism.webp';
@@ -22,7 +21,6 @@ export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s
 
 export const ICONS: Record<GameId | 'star', readonly string[]> = {
   invaders: SPRITES.mask[0],
-  carrom: ['...####...', '.##oooo##.', '.#o####o#.', '#o##oo##o#', '#o#oooo#o#', '#o#oooo#o#', '#o##oo##o#', '.#o####o#.', '.##oooo##.', '...####...'],
   blockverse: ['...ooo....', '...o#o....', '...ooo....', 'ooooooooo.', 'o#oo#oo#o.', 'ooooooooo.'].map((r) => r.replace(/o/g, '@').replace(/#/g, 'o').replace(/@/g, '#')),
   serpent: ['.######...', '#o####o#..', '########..', '......##..', '.#######..', '##........', '##.....##.', '.#######..'],
   prism: ['....##....', '....##....', '...#oo#...', '...#oo#...', '..#oooo#..', '..#oooo#..', '.#oooooo#.', '##########'],
@@ -60,7 +58,7 @@ export function Dialog({ onClose, label, children, wide }: { onClose: () => void
   return <dialog ref={ref} aria-label={label} style={wide ? { width: 'min(860px, 100vw - 24px)' } : undefined} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}><div className="panel">{children}<button className="icon-btn" style={{ position: 'absolute', right: 12, top: 12 }} aria-label="Close" onClick={onClose}><Glyph n="close" /></button></div></dialog>;
 }
 /** Cover art: each picture is a render of that game's own 3D world. */
-export const COVER: Record<GameId, string> = { invaders, carrom, blockverse, serpent, prism, slice, wings };
+export const COVER: Record<GameId, string> = { invaders, blockverse, serpent, prism, slice, wings };
 export const Preview = ({ id }: { id: GameId }) => <img className="cover" src={COVER[id]} alt="" loading="lazy" decoding="async" draggable={false} />;
 export function Confetti() {
   const ref = useRef<HTMLCanvasElement>(null), reduced = useReduced();

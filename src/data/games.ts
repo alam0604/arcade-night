@@ -3,7 +3,7 @@ import type { Stage } from '../world/stage';
 import type { World } from '../world/world';
 import type { Action, BaseGame, GameEnv, GameOptions } from '../engine/base';
 
-export type GameId = 'slice' | 'wings' | 'invaders' | 'carrom' | 'blockverse' | 'serpent' | 'prism';
+export type GameId = 'slice' | 'wings' | 'invaders' | 'blockverse' | 'serpent' | 'prism';
 export interface GameMeta {
   id: GameId; name: string; place: string; country: string; year: string; lat: number; lon: number;
   color: string; deep: string; tagline: string;
@@ -36,7 +36,7 @@ export const GAMES: GameMeta[] = [
     steps: [{ title: 'Steer and fire', text: 'Move and hold fire. On touch, drag.' }, { title: 'Catch the letters', text: 'W weapon, R rapid fire, S shield, N Nova.' }, { title: 'Keep the chain', text: 'Quick kills multiply points.' }],
     keys: [['left', 'Move left'], ['right', 'Move right'], ['fire', 'Fire (hold)'], ['special', 'Nova blast']],
     touch: [{ a: 'special', label: 'Nova' }], pad: false,
-    story: { head: 'Space Invaders, 1978', body: ['By Tomohiro Nishikado at Taito. The aliens sped up by accident.'], link: 'Next stop: carrom country.', sources: [['CNN: How Japan changed video games', 'https://www.wral.com/how-japan-changed-video-games-forever/17110030/'], ['Wikipedia: Breakout', 'https://en.wikipedia.org/wiki/Breakout_(video_game)']] },
+    story: { head: 'Space Invaders, 1978', body: ['By Tomohiro Nishikado at Taito. The aliens sped up by accident.'], link: 'Four rows of lanterns, one city.', sources: [['CNN: How Japan changed video games', 'https://www.wral.com/how-japan-changed-video-games-forever/17110030/'], ['Wikipedia: Breakout', 'https://en.wikipedia.org/wiki/Breakout_(video_game)']] },
     postcard: 'Lantern street, after the last train', load: () => import('../games/invaders'), world: () => import('../world/invaders'), face: 'Dela Gothic One', film: 'They come down with the neon.',
   },
   {
@@ -60,17 +60,6 @@ export const GAMES: GameMeta[] = [
     touch: [], pad: false,
     story: { head: 'Fruit Ninja, 2010', body: ['Made in Brisbane by Halfbrick, sparked by a late-night advert for kitchen knives.'], link: 'A studio saved by fruit.', sources: [['Halfbrick: five years of Fruit Ninja', 'https://halfbrick.com/blog/fruit-ninja-celebrates-5th-anniversary-with-biggest-update-ever'], ['Wikipedia: Halfbrick Studios', 'https://en.wikipedia.org/wiki/Halfbrick_Studios']] },
     postcard: 'The moon here comes with seeds', load: () => import('../games/slice'), world: () => import('../world/slice'), face: 'Forum', film: 'An observatory adrift among galaxies.', meter: 'Alchemy',
-  },
-  {
-    id: 'carrom', name: 'Royal Strike', place: 'South Asia', country: 'South Asia', year: 'Traditional', lat: 21, lon: 79, color: '#ffc25c', deep: '#5a2412',
-    tagline: 'Flick, rebound, cover the queen.',
-    modes: [{ id: 'ai', name: 'Against the house', blurb: 'Versus computer' }, { id: 'two', name: 'Two players', blurb: 'Same device' }],
-    par: 900, tourPar: 260,
-    steps: [{ title: 'Place the striker', text: 'Slide along your line.' }, { title: 'Shoot', text: 'Pull back, let go. Keys: up and down aim, hold fire.' }, { title: 'Cover the queen', text: 'You are white. Sink red, then one of yours.' }],
-    keys: [['left', 'Slide left'], ['right', 'Slide right'], ['up', 'Aim right'], ['down', 'Aim left'], ['fire', 'Hold, then release']],
-    touch: [], pad: false,
-    story: { head: 'Carrom, traditional', body: ['Played across South Asia. Its exact origin is untraced.'], link: 'No electricity needed.', sources: [['Wikipedia: Carrom', 'https://en.wikipedia.org/wiki/Carrom'], ['ThePrint: Carrom, India’s favourite game', 'https://theprint.in/pageturner/excerpt/carrom-indias-favourite-game/2688634']] },
-    postcard: 'Monsoon evening, lamp lit, board out', load: () => import('../games/carrom'), world: () => import('../world/carrom'), face: 'Rozha One', film: 'One lamp, one board, nine coins each.',
   },
   {
     id: 'blockverse', name: 'Blockverse', place: 'Moscow', country: 'Soviet Union', year: '1984', lat: 55.75, lon: 37.6, color: '#8fa2ff', deep: '#101a52',
@@ -108,9 +97,9 @@ export const GAMES: GameMeta[] = [
 ];
 /** The endless site: one mode each, and words that fit it. */
 export function makeEndless(list: GameMeta[]) {
-  const par: Record<GameId, number> = { invaders: 20000, wings: 2500, slice: 20000, carrom: 1500, blockverse: 20000, serpent: 4000, prism: 15000 };
-  const tip: Partial<Record<GameId, [number, { title: string; text: string }]>> = { carrom: [2, { title: 'Do not miss', text: 'Any coin counts. A miss costs a life.' }], prism: [2, { title: 'Hold the wall back', text: 'It never stops coming down.' }] };
-  for (const g of list) { g.modes = [{ id: 'endless', name: 'Endless', blurb: 'One run, always harder' }]; g.par = par[g.id]; const t = tip[g.id]; if (t) g.steps[t[0]] = t[1]; if (g.id === 'carrom') { g.tagline = 'One board, no end.'; g.film = 'One lamp, one board, no last coin.'; } if (g.id === 'prism') g.tagline = 'Hold the wall back.'; }
+  const par: Record<GameId, number> = { invaders: 20000, wings: 2500, slice: 20000, blockverse: 20000, serpent: 4000, prism: 15000 };
+  const tip: Partial<Record<GameId, [number, { title: string; text: string }]>> = { prism: [2, { title: 'Hold the wall back', text: 'It never stops coming down.' }] };
+  for (const g of list) { g.modes = [{ id: 'endless', name: 'Endless', blurb: 'One run, always harder' }]; g.par = par[g.id]; const t = tip[g.id]; if (t) g.steps[t[0]] = t[1]; if (g.id === 'prism') g.tagline = 'Hold the wall back.'; }
 }
 if (ENDLESS) makeEndless(GAMES);
 export const GAME: Record<GameId, GameMeta> = Object.fromEntries(GAMES.map((g) => [g.id, g])) as any;

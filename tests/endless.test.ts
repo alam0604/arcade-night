@@ -5,7 +5,6 @@ import { BOTS } from '../src/games/bots';
 import Prism, { FLOOR } from '../src/games/prism';
 import Invaders from '../src/games/invaders';
 import Serpent from '../src/games/serpent';
-import Carrom from '../src/games/carrom';
 import Wings from '../src/games/wings';
 import Blockverse from '../src/games/blockverse';
 import { env, run } from './helpers';
@@ -19,6 +18,5 @@ describe('endless runs', () => {
   it('never leaves the sky empty for long', () => { const g: any = new Invaders(opt, env(2)); g.inv = 1e9; let empty = 0, worst = 0; for (let i = 0; i < 120 * 200; i++) { if (i % 6 === 0) BOTS.invaders(g); g.step(1 / 120); empty = g.boss || g.enemies.some((e: any) => e.on) ? 0 : empty + 1; worst = Math.max(worst, empty); } expect(worst / 120).toBeLessThan(1.5); });
   it('always has a wall, lowers it, and takes a life when it lands', () => { const g: any = new Prism(opt, env(3)); g.launch(); const l = g.lives; for (let i = 0; i < 120 * 200 && g.lives === l; i++) { for (const b of g.balls) { b.x = 270; b.y = 640; b.vx = 0; b.vy = -1; } g.step(1 / 120); expect(g.bricks.some((b: any) => b.hp > 0)).toBe(true); expect(Math.max(...g.bricks.map((b: any) => b.y))).toBeLessThan(FLOOR + 5); } expect(g.lives).toBe(l - 1); });
   it('keeps one meadow', () => { const g: any = new Serpent(opt, env(4)); for (let i = 0; i < 60; i++) g.levelUp(); expect(g.arena).toBe(0); });
-  it('refills the board and never declares a winner', () => { const g: any = new Carrom(opt, env(6)); let low = 19; for (let i = 0; i < 120 * 900; i++) { g.lives = 5; BOTS.carrom(g); g.step(1 / 120); if (g.phase === 'place') low = Math.min(low, g.discs.filter((d: any) => d.on).length); } expect(g.over).toBe(false); expect(low).toBeGreaterThan(7); expect(g.stats.coins).toBeGreaterThan(25); }, 60000);
   it('keeps speeding up', () => { for (const G of [Wings, Prism, Serpent] as any[]) { const g = new G(opt, env(1)), v = [0, 60, 120, 200, 270].map((t) => { g.elapsed = t; return g.speed; }); for (let i = 1; i < 5; i++) expect(v[i]).toBeGreaterThan(v[i - 1]); } const b: any = new Blockverse(opt, env(1)); b.elapsed = 270; expect(b.pace).toBeGreaterThan(8); });
 });

@@ -11,7 +11,7 @@ const endless = process.env.VITE_ENDLESS === '1';
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwind(), ...(endless ? [{ name: 'endless-title', transformIndexHtml: (h: string) => h.replace('ARCADIA: One World. Infinite Play.', 'ARCADIA Endless').replace('Seven games. Seven places. One arcade.', 'Seven games. One endless run each.').replace(/Players tour a pixel world map.*?booth mode\./, 'Every game is one endless run that keeps getting harder, with no levels.') }] : []), ...(single ? [viteSingleFile()] : [])],
+  plugins: [react(), tailwind(), ...(endless ? [{ name: 'endless-title', transformIndexHtml: (h: string) => h.replace('ARCADIA: One World. Infinite Play.', 'ARCADIA Endless').replace('Six games. Six places. One arcade.', 'Six games. One endless run each.').replace(/Players tour a pixel world map.*?booth mode\./, 'Every game is one endless run that keeps getting harder, with no levels.') }] : []), ...(single ? [viteSingleFile()] : [])],
   build: single
     ? { target: 'es2022' }
     : {

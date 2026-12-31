@@ -1,11 +1,10 @@
 # ARCADIA: One World. Infinite Play.
 
-Seven arcade games from seven places, rebuilt from scratch and joined into one trip around the world.
+Six arcade games from six places, rebuilt from scratch and joined into one trip around the world.
 
 | Game | Home | Inspired by |
 | --- | --- | --- |
 | Neon Invaders | Tokyo | Space Invaders, 1978 |
-| Royal Strike | South Asia | Carrom, traditional |
 | Blockverse | Moscow | Tetris, 1984 |
 | Serpent | The Atlantic (San Diego to Finland) | Blockade, 1976, and Nokia's Snake, 1997 |
 | Prism Breaker | California | Breakout, 1976 |
@@ -15,7 +14,6 @@ Seven arcade games from seven places, rebuilt from scratch and joined into one t
 Each game is played inside its own 3D world, built in code with Three.js:
 
 - **Neon Invaders**: a rainy voxel Tokyo on dark water, with a pagoda, a cherry tree and Mount Fuji behind.
-- **Royal Strike**: an engraved carrom board in a haveli courtyard at lamp-lighting time.
 - **Blockverse**: a puzzle machine with working dials and gears, among constructivist towers and space-age monuments.
 - **Serpent**: a floating forest island with a running stream, day and night, and a serpent with a face.
 - **Prism Breaker**: glass bricks in a 1980s arcade hall that opens onto a striped sunset.
@@ -46,10 +44,10 @@ npm run build:single  # one self-contained HTML file in dist-single/
 
 ## What is in it
 
-- **Seven complete games** with modes, three difficulties, touch and remappable keys, pause, full screen, music and effects.
-- **World tour.** Seven timed stops. One score out of 1,000 per stop, a stamp per stop and a card to share.
-- **Arcade passport.** A pixel world map, seven stamps, seven postcards, and a sourced history of each game.
-- **Progression.** XP, titles, 29 badges, three daily challenges and one weekly, five themes (one is secret).
+- **Six complete games** with modes, three difficulties, touch and remappable keys, pause, full screen, music and effects.
+- **World tour.** Six timed stops. One score out of 1,000 per stop, a stamp per stop and a card to share.
+- **Arcade passport.** A pixel world map, six stamps, six postcards, and a sourced history of each game.
+- **Progression.** XP, titles, 27 badges, three daily challenges and one weekly, five themes (one is secret).
 - **Unlockables.** Blades and birds, earned by playing.
 - **A short film** on a first visit to each world.
 - **Rankings** saved on the device, and labelled that way. No invented players.
@@ -58,8 +56,6 @@ npm run build:single  # one self-contained HTML file in dist-single/
 ## How the games work
 
 **Neon Invaders.** Five formations, each a pure function of enemy index and time. Every third wave is a boss with three phases. Kills in a chain raise a multiplier to x8. The fewer enemies remain, the faster they move, as in 1978.
-
-**Royal Strike.** Disc physics with friction, cushions, impulse collisions and pockets, three substeps per 120 Hz step. Rules are one pure function, `resolveStrike`: turns, the queen and her cover, striker fouls with a penalty coin, and no finishing before the queen is settled. The computer picks shots by ghost-coin aiming and is given more or less error by difficulty. Simplifications from federation rules: a striker foul always ends the turn, and thumbing restrictions are not modelled.
 
 **Blockverse.** Seven-piece bag, wall kicks, ghost, hold, five-piece queue, lock delay, combos and back-to-back bonuses. Classic and two-minute modes.
 
@@ -94,16 +90,16 @@ The game class stays the only source of truth. A `World` reads it once per frame
 
 Graphics can be set to Low, Medium, High or Auto. Auto starts from the device and then adjusts: it lowers resolution first, then bloom, then shadows, and climbs back when there is room.
 
-Cultural notes: signs use real words (遊 play, 夜市 night market, 桜 cherry, ИГРА game). The courtyard borrows cusped arches, marigold garlands and rangoli. The Soviet world draws on constructivist posters, Shukhov's lattice towers and early satellites, and uses no party or state symbols. The serpent is a friendly creature of its own, not a depiction of any deity.
+Cultural notes: signs use real words (遊 play, 夜市 night market, 桜 cherry, ИГРА game). The Soviet world draws on constructivist posters, Shukhov's lattice towers and early satellites, and uses no party or state symbols. The serpent is a friendly creature of its own, not a depiction of any deity.
 
 ## Structure
 
 ```
 src/
   engine/      loop, phase machine, base class, collision, particles, audio
-  games/       seven game classes, carrom rules, sprites, bots
+  games/       six game classes, sprites, bots
   state/       pure progression rules, saved store
-  world/       3D stage, building kit and the seven worlds
+  world/       3D stage, building kit and the six worlds
   data/        game list, stories, land mask
   ui/          cabinet, globe, map, stamps, share cards, dialogs
   pages/       home, tour, passport, rankings, profile, about, booth
@@ -118,7 +114,7 @@ A game is one class with `update(dt)` and `paint(ctx)`. To add one, extend `Base
 | --- | --- |
 | React, TypeScript, Vite, Tailwind | Fast to build, small output, typed game state |
 | Three.js, used directly | Per-frame control and instancing without a React layer in the loop |
-| Own physics, not Matter.js | Carrom needs discs and four walls, which is about 60 lines |
+| Own physics, not Matter.js | Circles, boxes and swipes are all these games need |
 | Zustand with localStorage | Saves progress. Falls back to memory if storage is blocked |
 | Web Audio synthesis | Every sound and tune is generated, so there are no audio files |
 | Hash router | Works on any static host and from a single file |

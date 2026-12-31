@@ -14,7 +14,7 @@ export function Home() {
   const { player } = useStore(), [open, setOpen] = useState<GameId>('invaders');
   const lv = levelOf(player.xp), n = plays(player);
   return <>
-    <section className="hero"><Globe /><div className="wrap copy"><h1>One World.<br />Infinite Play.</h1><p className="text-base mt-5 max-w-[34ch]">{ENDLESS ? 'Seven games. One endless run each.' : 'Seven games. Seven places. One arcade.'}</p><div className="flex flex-wrap items-center gap-4 mt-8"><a className="btn go" {...link('/arcade')}>Enter the Arcade</a>{!ENDLESS && <a className="btn" {...link('/tour')}>World tour</a>}</div></div></section>
+    <section className="hero"><Globe /><div className="wrap copy"><h1>One World.<br />Infinite Play.</h1><p className="text-base mt-5 max-w-[34ch]">{ENDLESS ? 'Six games. One endless run each.' : 'Six games. Six places. One arcade.'}</p><div className="flex flex-wrap items-center gap-4 mt-8"><a className="btn go" {...link('/arcade')}>Enter the Arcade</a>{!ENDLESS && <a className="btn" {...link('/tour')}>World tour</a>}</div></div></section>
 
     <section className="wrap py-16" aria-labelledby="street"><h2 id="street" className="text-[clamp(24px,3.2vw,36px)]" style={{ marginBottom: 32 }}>Pick a game</h2>
       <div className="street">{GAMES.map((g) => <article key={g.id} className={`sign-item ${open === g.id ? 'open' : ''}`} style={{ '--g': g.color, '--g-deep': g.deep } as any}><button className="sign-tab" aria-expanded={open === g.id} aria-controls={`s-${g.id}`} onClick={() => { click(); setOpen(g.id); }}><span className="sign">{g.name}</span><Icon id={g.id} size={32} color={open === g.id ? '#12062b' : undefined} light={open === g.id ? 'rgba(255,255,255,.8)' : '#fff'} /></button>
