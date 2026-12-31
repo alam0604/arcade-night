@@ -6,8 +6,8 @@ import { World } from './world';
 
 const SEG = 40, N = 6;
 const MOOD: Record<District, Mood> = {
-  harbour: { top: '#2f8fe0', mid: '#8fd4f4', low: '#f4f6e0', sunC: '#fffbe0', sun: [0.4, 0.42, -1], size: 0.04, stars: 0, light: '#fff0d0', power: 3.1, fill: '#cfe8ff', ground: '#8a8a7a', fillK: 1.5, fog: '#cfeaf2' },
-  historic: { top: '#5a5ac0', mid: '#ff9a7a', low: '#ffd98a', sunC: '#ffdf9a', sun: [-0.2, 0.13, -1], size: 0.07, stars: 0, light: '#ffb27a', power: 2.9, fill: '#e0c8ff', ground: '#8a6a5a', fillK: 1.35, fog: '#ffbf94' },
+  harbour: { top: '#1560c0', mid: '#5fbcec', low: '#ffe9b8', sunC: '#fffbe0', sun: [0.4, 0.42, -1], size: 0.04, stars: 0, light: '#ffd9a0', power: 3.6, fill: '#9fc8ff', ground: '#6a5a5a', fillK: 0.95, fog: '#9fd4ea' },
+  historic: { top: '#5a5ac0', mid: '#ff9a7a', low: '#ffd98a', sunC: '#ffdf9a', sun: [-0.2, 0.13, -1], size: 0.07, stars: 0, light: '#ffb27a', power: 2.9, fill: '#e0c8ff', ground: '#6a4a4a', fillK: 1, fog: '#f29a78' },
   metro: { top: '#0c1430', mid: '#16264c', low: '#24406a', sunC: '#4f8ac8', sun: [0, 0.05, -1], size: 0, stars: 0, light: '#bfe0ff', power: 0.7, fill: '#8fc0ff', ground: '#2a3450', fillK: 1.5, fog: '#1c3258' },
   festival: { top: '#120a3a', mid: '#4a1f7a', low: '#c84a8a', sunC: '#ffb0d8', sun: [0.5, 0.35, -1], size: 0.05, stars: 1, light: '#c8a8ff', power: 1.5, fill: '#b88aff', ground: '#4a2a4a', fillK: 1.45, fog: '#4f2470' },
   winter: { top: '#6f98d0', mid: '#b8cfe8', low: '#ecdcd8', sunC: '#e8cdb0', sun: [-0.4, 0.2, -1], size: 0.05, stars: 0, light: '#ffe8d4', power: 1.25, fill: '#c4d8f4', ground: '#8a9ab8', fillK: 0.95, fog: '#c4d6ea' },

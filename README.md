@@ -47,7 +47,7 @@ npm run build:single  # one self-contained HTML file in dist-single/
 - **Arcade passport.** A pixel world map, nine stamps, nine postcards, and a sourced history of each game.
 - **Progression.** XP, titles, 26 badges, three daily challenges and one weekly, five themes (one is secret).
 - **Unlockables.** Blades, birds, runners, outfits, hoverboards and scenes, earned by playing.
-- **Live models** of the four newest worlds on the arcade page, and a short film on a first visit.
+- **A short film** on a first visit to each world.
 - **Rankings** saved on the device, and labelled that way. No invented players.
 - **Booth mode** at `#/booth`: attract screen, three-letter initials, five 45-second legs, a high-score board, and a reset when someone walks away.
 
@@ -99,7 +99,7 @@ src/
   engine/      loop, phase machine, base class, collision, particles, audio
   games/       nine game classes, carrom rules, scenes, sprites, bots
   state/       pure progression rules, saved store
-  world/       3D stage, building kit and the nine worlds, plus the arcade models
+  world/       3D stage, building kit and the nine worlds
   data/        game list, stories, land mask
   ui/          cabinet, globe, map, stamps, share cards, dialogs
   pages/       home, tour, passport, rankings, profile, about, booth

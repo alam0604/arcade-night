@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { FRESH, GAMES, type GameId } from '../data/games';
+import { GAMES, type GameId } from '../data/games';
 import { Globe } from '../ui/Globe';
 import { WorldMap } from '../ui/WorldMap';
 import { Marquee } from '../ui/Twinkle';
 import { Avatar, Counter, Icon, Preview, click, fmt } from '../ui/bits';
-import { Dioramas } from '../ui/Dioramas';
 import { Stamp } from '../ui/art';
 import { go, link } from '../ui/router';
 import { useStore } from '../state/store';
@@ -34,7 +33,6 @@ export function Challenges() {
 export function Arcade() {
   const p = useStore((s) => s.player);
   return <div className="wrap py-14"><h1 className="text-[clamp(27px,4.2vw,47px)]" style={{ marginBottom: 32 }}>Arcade</h1>
-    <Dioramas />
-    <div className="bento">{GAMES.filter((g) => !FRESH.includes(g.id)).map((g, i) => <a key={g.id} className={`tile t${i}`} style={{ '--g': g.color, '--g-deep': g.deep } as any} {...link('/play/' + g.id)}><Preview id={g.id} /><div className="in"><h3>{g.name}</h3><p className="mt-2 text-[15px]">{`${g.country}, ${g.year.toLowerCase()}`}</p><p className="px text-lg mt-1" style={{ color: g.color }}>{p.games[g.id].best ? fmt(p.games[g.id].best) : ''}</p></div></a>)}</div>
+    <div className="bento">{GAMES.map((g, i) => <a key={g.id} className={`tile t${i}`} style={{ '--g': g.color, '--g-deep': g.deep } as any} {...link('/play/' + g.id)}><Preview id={g.id} /><div className="in"><h3>{g.name}</h3><p className="mt-2 text-[15px]">{`${g.country}, ${g.year.toLowerCase()}`}</p><p className="px text-lg mt-1" style={{ color: g.color }}>{p.games[g.id].best ? fmt(p.games[g.id].best) : ''}</p></div></a>)}</div>
     <div className="grid lg:grid-cols-2 gap-12 mt-12"><div><h2 className="text-xl mb-5">Challenges</h2><Challenges /></div><div className="panel self-start"><h2 className="text-xl">World tour</h2><a className="btn go mt-6" {...link('/tour')}>Start</a><p className="muted mt-6 text-sm"><a {...link('/booth')}>Booth mode</a></p></div></div></div>;
 }
