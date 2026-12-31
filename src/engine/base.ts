@@ -1,0 +1,130 @@
+import { Particles } from './particles';
+import type { SfxName } from './audio';
+
+export const W = 540;
+export const H = 720;
+
+export type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'alt' | 'special';
+export type PointerKind = 'down' | 'move' | 'up';
+export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number }
+export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number }
+
+interface Floater { x: number; y: number; text: string; life: number; color: string; size: number }
+
+/**
+ * Shared behaviour of all five games. Subclasses keep every per-frame value on
+ * the instance; React only reads a summary a few times a second.
+ */
+export abstract class BaseGame {
+  score = 0; combo = 0; maxCombo = 0; level = 1; lives = 3;
+  over = false; won = false; elapsed = 0;
+  /** Set for games where "lives" has no meaning. */
+  showLives = true;
+  /** One-line status for the HUD, for example whose turn it is. */
+  note = '';
+  stats: Record<string, number> = {};
+  held = new Set<Action>();
+  shake = 0;
+  parts: Particles;
+  protected floaters: Floater[] = Array.from({ length: 24 }, () => ({ x: 0, y: 0, text: '', life: 0, color: '#fff', size: 18 }));
+  private floatNext = 0;
+  protected banner = { text: '', sub: '', life: 0 };
+
+  constructor(public opt: GameOptions, public env: GameEnv) {
+    this.parts = new Particles(600, env.quality * (env.reduced ? 0.35 : 1));
+  }
+  protected abstract update(dt: number): void;
+  protected abstract paint(c: CanvasRenderingContext2D): void;
+  protected onAction(_a: Action, _down: boolean): void {}
+  protected onPointer(_k: PointerKind, _x: number, _y: number): void {}
+
+  get timeLeft() { return this.opt.timeLimit ? Math.max(0, this.opt.timeLimit - this.elapsed) : null; }
+
+  step(dt: number) {
+    if (!this.over) {
+      this.elapsed += dt;
+      this.update(dt);
+      if (!this.over && this.opt.timeLimit && this.elapsed >= this.opt.timeLimit) this.finish(true);
+    }
+    this.parts.update(dt);
+    for (const f of this.floaters) if (f.life > 0) { f.life -= dt; f.y -= 38 * dt; }
+    if (this.banner.life > 0) this.banner.life -= dt;
+    this.shake = Math.max(0, this.shake - dt * 28);
+  }
+  render(c: CanvasRenderingContext2D) {
+    c.save();
+    if (this.shake > 0 && !this.env.reduced) c.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    this.paint(c);
+    this.parts.draw(c);
+    c.textAlign = 'center';
+    for (const f of this.floaters) {
+      if (f.life <= 0) continue;
+      c.globalAlpha = Math.min(1, f.life * 2);
+      c.font = `${Math.round(f.size * 1.35)}px "Jersey 10", monospace`;
+      c.fillStyle = f.color;
+      c.fillText(f.text, f.x, f.y);
+    }
+    c.globalAlpha = 1;
+    if (this.banner.life > 0) {
+      c.globalAlpha = Math.min(1, this.banner.life * 2);
+      c.fillStyle = 'rgba(8,5,28,.72)';
+      c.fillRect(0, H / 2 - 62, W, 104);
+      c.fillStyle = '#fff';
+      c.font = '36px Bungee, sans-serif';
+      c.fillText(this.banner.text, W / 2, H / 2);
+      c.font = '17px "Sora Variable", sans-serif';
+      c.fillText(this.banner.sub, W / 2, H / 2 + 28);
+      c.globalAlpha = 1;
+    }
+    c.restore();
+  }
+  action(a: Action, down: boolean) {
+    if (down) { if (this.held.has(a)) return; this.held.add(a); } else this.held.delete(a);
+    if (!this.over) this.onAction(a, down);
+  }
+  pointer(k: PointerKind, x: number, y: number) { if (!this.over) this.onPointer(k, x, y); }
+  releaseAll() { for (const a of [...this.held]) this.action(a, false); }
+
+  protected finish(won: boolean) {
+    if (this.over) return;
+    this.over = true; this.won = won;
+    this.env.sfx(won ? 'win' : 'lose');
+  }
+  protected say(text: string, sub = '', life = 1.6) { this.banner = { text, sub, life }; }
+  protected float(x: number, y: number, text: string, color = '#fff', size = 20) {
+    const f = this.floaters[this.floatNext];
+    this.floatNext = (this.floatNext + 1) % this.floaters.length;
+    f.x = Math.max(40, Math.min(W - 40, x)); f.y = y; f.text = text; f.life = 0.9; f.color = color; f.size = size;
+  }
+  protected bumpCombo(n = 1) { this.combo += n; if (this.combo > this.maxCombo) this.maxCombo = this.combo; }
+  protected count(k: string, n = 1) { this.stats[k] = (this.stats[k] ?? 0) + n; }
+}
+
+const glowCache = new Map<string, HTMLCanvasElement>();
+/** Pre-rendered soft glow. Far cheaper than shadowBlur per draw call. */
+export function glow(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha = 0.6) {
+  let s = glowCache.get(color);
+  if (!s) {
+    s = document.createElement('canvas'); s.width = s.height = 64;
+    const g = s.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, color); gr.addColorStop(1, 'transparent');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    glowCache.set(color, s);
+  }
+  const a = c.globalAlpha;
+  c.globalAlpha = a * alpha;
+  c.globalCompositeOperation = 'lighter';
+  c.drawImage(s, x - r, y - r, r * 2, r * 2);
+  c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = a;
+}
+
+/** Small seeded generator so daily challenges and tests are repeatable. */
+export function mulberry(seed: number) {
+  return () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
