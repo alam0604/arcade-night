@@ -20,7 +20,7 @@ Each game is played inside its own 3D world, built in code with Three.js:
 - **Serpent**: a floating forest island with a running stream, day and night, and a serpent with a face.
 - **Prism Breaker**: glass bricks in a 1980s arcade hall that opens onto a striped sunset.
 - **Tropical Slice**: a rainforest clearing with waterfalls and floating islands, passing from day to sunset, moonlight and dawn.
-- **Lantern Wings**: a river town, rice terraces, bamboo and limestone islands, each in a day and a spirit version.
+- **Lantern Wings**: a clay-style miniature through a fixed orthographic lens. Emerald Valley, Lantern Village, Spirit Forest and Celestial Kingdom, each with a spirit version.
 
 All artwork, music and code here is original. ARCADIA is not affiliated with the makers of the games it celebrates.
 
@@ -61,7 +61,7 @@ npm run build:single  # one self-contained HTML file in dist-single/
 
 **Tropical Slice.** Cutting measures the distance from each fruit to the whole path of the blade, so a fast swipe cannot skip over one. Four timed elements, five recipes, golden fruit, and Classic, Time attack and Zen modes.
 
-**Lantern Wings.** Two worlds share one course. Some walls are solid in only one of them, and switching costs energy that recharges. The generator never places two such walls closer than the meter can refill, and a test checks it.
+**Lantern Wings.** Two worlds share one course. Some walls exist in only one of them, forks offer a different gap in each, and switching costs energy that recharges. New lands arrive as the score grows, without a break. A test searches every generated course, using the game's own physics and energy rules, and fails if there is no way through. The world switch is a mask in screen space that every material, the sky and the sea share, so both worlds are visible at once while the ripple spreads.
 
 ## Scoring across games
 

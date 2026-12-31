@@ -65,7 +65,7 @@ class AudioEngine {
       const lim = c.createDynamicsCompressor(); lim.connect(c.destination);
       this.master = c.createGain(); this.master.connect(lim);
       this.sfxG = c.createGain(); this.musicG = c.createGain(); this.ambG = c.createGain();
-      for (const g of [this.sfxG, this.musicG, this.ambG]) g.connect(this.master);
+      this.veil = c.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 18000; this.veil.connect(this.master); const wet = (this.wet = c.createGain()), dl = c.createDelay(1), fb = c.createGain(); wet.gain.value = 0; dl.delayTime.value = 0.31; fb.gain.value = 0.46; this.veil.connect(wet).connect(dl).connect(fb).connect(dl); dl.connect(this.master); this.sfxG.connect(this.master); this.musicG.connect(this.veil); this.ambG.connect(this.veil);
       this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
       const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.apply();
@@ -118,7 +118,15 @@ class AudioEngine {
     if (name === 'ice') this.hiss(now, 0.12, 0.2, name === 'ice' ? 4800 : 1500, this.sfxG, name === 'ice' ? 'highpass' : 'lowpass');
     if (NOISY.has(name)) this.hiss(now, 0.35, 0.22, name === 'stamp' ? 400 : 1400, this.sfxG);
   };
+  private veil!: BiquadFilterNode; private wet!: GainNode; private shimmer: { stop: () => void } | null = null;
+  /** The spirit world: music sinks under a veil, echoes, and a soft high chord hangs above it. */
+  realm = (other: boolean) => {
+    const c = this.ctx; if (!c) return; const t = c.currentTime; this.veil.frequency.cancelScheduledValues(t); this.veil.frequency.setTargetAtTime(other ? 950 : 18000, t, 0.22); this.wet.gain.setTargetAtTime(other ? 0.5 : 0, t, 0.2); this.shimmer?.stop(); this.shimmer = null; if (!other) return;
+    const g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(0.028, t, 0.5); l.frequency.value = 0.35; lg.gain.value = 0.012; l.connect(lg).connect(g.gain); g.connect(this.master); const os = [587.3, 880, 1174.7, 1318.5].map((f, i) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.detune.value = (i - 1.5) * 5; o.connect(g); o.start(); return o; }); l.start();
+    this.shimmer = { stop: () => { const e = c.currentTime; g.gain.cancelScheduledValues(e); g.gain.setTargetAtTime(0, e, 0.15); [...os, l].forEach((o) => o.stop(e + 0.9)); l.onended = () => g.disconnect(); } };
+  };
   music(id: string | null) {
+    this.realm(false);
     clearInterval(this.timer); this.timer = 0;
     this.drone.forEach((o) => { o.stop(); o.disconnect(); }); this.drone = [];
     this.track = id ? TRACKS[id] ?? null : null; this.stepI = 0;

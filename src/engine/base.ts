@@ -7,7 +7,7 @@ export const H = 720;
 export type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'alt' | 'special';
 export type PointerKind = 'down' | 'move' | 'up';
 export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen bird, blade and so on. */ picks?: Record<string, string> }
-export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number }
+export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number; /** Called when a game moves between its two worlds. */ realm?: (other: boolean) => void }
 
 interface Floater { x: number; y: number; text: string; life: number; color: string; size: number }
 
@@ -18,6 +18,8 @@ interface Floater { x: number; y: number; text: string; life: number; color: str
 export abstract class BaseGame {
   /** Playfield size in game pixels. */
   w: number = W; h: number = H;
+  /** Draws pop-ups in the world's own typeface instead of the arcade one. */
+  soft = false;
   /** 0 to 1 meter for the HUD, or null. */
   get meter(): number | null { return null; }
   /** Lets a game widen or narrow its action to the shape of the screen. */
@@ -87,9 +89,9 @@ export abstract class BaseGame {
   /** Text over a 3D scene. P maps game pixels to screen pixels, k is the size of one game pixel. */
   overlay(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, font: string) {
     c.textAlign = 'center'; this.extras(c, P, k, font);
-    for (const f of this.floaters) { if (f.life <= 0) continue; const [x, y] = P(f.x, f.y); c.globalAlpha = Math.min(1, f.life * 2); c.font = `${Math.round(f.size * 1.35 * k)}px "Jersey 10", monospace`; c.lineWidth = 5 * k; c.lineJoin = 'round'; c.strokeStyle = 'rgba(10,6,24,.75)'; c.strokeText(f.text, x, y); c.fillStyle = f.color; c.fillText(f.text, x, y); }
-    if (this.banner.life > 0) { const [x, y] = P(this.w / 2, this.h * 0.36); c.globalAlpha = Math.min(1, this.banner.life * 2); c.font = `${Math.round(44 * k)}px ${font}`; c.lineWidth = 9 * k; c.strokeStyle = 'rgba(10,6,24,.8)'; c.strokeText(this.banner.text, x, y); c.fillStyle = '#fff'; c.fillText(this.banner.text, x, y); if (this.banner.sub) { c.font = `600 ${Math.round(18 * k)}px "Sora Variable", sans-serif`; c.lineWidth = 6 * k; c.strokeText(this.banner.sub, x, y + 32 * k); c.fillText(this.banner.sub, x, y + 32 * k); } }
-    c.globalAlpha = 1;
+    for (const f of this.floaters) { if (f.life <= 0) continue; const [x, y] = P(f.x, f.y); c.globalAlpha = Math.min(1, f.life * 2); if (this.soft) { c.font = `700 ${Math.round(f.size * 1.3 * k)}px ${font}`; c.shadowColor = 'rgba(30,12,60,.7)'; c.shadowBlur = 9 * k; } else { c.font = `${Math.round(f.size * 1.35 * k)}px "Jersey 10", monospace`; c.lineWidth = 5 * k; c.lineJoin = 'round'; c.strokeStyle = 'rgba(10,6,24,.75)'; c.strokeText(f.text, x, y); } c.fillStyle = f.color; c.fillText(f.text, x, y); }
+    if (this.banner.life > 0) { const [x, y] = P(this.w / 2, this.h * 0.36); c.globalAlpha = Math.min(1, this.banner.life * 2); c.font = `${Math.round(44 * k)}px ${font}`; c.lineWidth = 9 * k; c.strokeStyle = 'rgba(10,6,24,.8)'; if (this.soft) { c.font = `700 ${Math.round(62 * k)}px ${font}`; c.shadowColor = 'rgba(30,12,60,.75)'; c.shadowBlur = 22 * k; } else c.strokeText(this.banner.text, x, y); c.fillStyle = '#fff'; c.fillText(this.banner.text, x, y); if (this.banner.sub) { c.font = `600 ${Math.round(18 * k)}px "Sora Variable", sans-serif`; c.lineWidth = 6 * k; c.strokeText(this.banner.sub, x, y + 32 * k); c.fillText(this.banner.sub, x, y + 32 * k); } }
+    c.globalAlpha = 1; c.shadowBlur = 0;
   }
   protected extras(_c: CanvasRenderingContext2D, _P: (x: number, y: number) => [number, number], _k: number, _f: string): void {}
   action(a: Action, down: boolean) {

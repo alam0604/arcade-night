@@ -13,7 +13,7 @@ interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: num
  */
 export abstract class World {
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
+  camera: THREE.PerspectiveCamera | THREE.OrthographicCamera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
   /** Everything on the playfield lives here, in playfield units. */
   field = new THREE.Group();
   t = 0;
@@ -21,13 +21,15 @@ export abstract class World {
   gw: number = W; gh: number = H;
   protected bits: Bit[] = []; protected debris!: Swarm; private bitAt = 0;
   private shot: Shot = 'intro'; private k = 1; private from = new THREE.Vector3(); private fromLook = new THREE.Vector3(); private look = new THREE.Vector3(); private dur = 1;
-  private yaw = 0; private pitch = 0; protected playPos = new THREE.Vector3(); protected playLook = new THREE.Vector3(); side = 0; private slide = 1; private shake = 0;
+  protected yaw = 0; protected pitch = 0; protected playPos = new THREE.Vector3(); protected playLook = new THREE.Vector3(); side = 0; private slide = 1; private shake = 0;
   /** true: a board you look down on. false: an upright screen. */
   abstract flat: boolean;
   /** View direction from the board toward the camera while playing. */
   abstract view: [number, number, number];
   abstract menu: { pos: [number, number, number]; look: [number, number, number] };
   abstract intro: { pos: [number, number, number]; look: [number, number, number] };
+  /** Focus distance, sharp half-depth, distance at which blur is full, and blur size in pixels. */
+  dof: [number, number, number, number] | null = null;
   bloom = 0.6; exposure = 1; margin = { x: 0.02, top: 0.03, bottom: 0.03 };
   /** Pixels the scene moves right and up to clear a menu panel. */
   lift = 0;
@@ -45,7 +47,7 @@ export abstract class World {
     this.scene.add(this.field); await this.build();
     this.debris = new Swarm(this.debrisGeo(), this.debrisMat(), 420, this.field);
     for (let i = 0; i < 420; i++) this.bits.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, life: 0, max: 1, size: 1, c: col('#fff'), g: 0 });
-    this.stage.attach(this.scene, this.camera, this.bloom, this.exposure); this.stage.fit(); this.reframe(); this.cut('intro');
+    this.stage.attach(this.scene, this.camera, this.bloom, this.exposure, this.dof); this.stage.fit(); this.reframe(); this.cut('intro');
     this.stage.renderer.compile(this.scene, this.camera);
   }
   /** Game pixels to playfield units. h is height off the board. */
@@ -69,17 +71,17 @@ export abstract class World {
   setView(g: any) { this.gw = g.w; this.gh = g.h; }
   /** Finds the nearest camera distance at which the whole playfield fits the screen. */
   reframe() {
-    this.camera.aspect = this.stage.aspect; this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); this.field.updateMatrixWorld(true);
+    if (!(this.camera instanceof THREE.PerspectiveCamera)) return; this.camera.aspect = this.stage.aspect; this.camera.clearViewOffset(); this.camera.updateProjectionMatrix(); this.field.updateMatrixWorld(true);
     const c = this.field.localToWorld(new THREE.Vector3(0, 0, 0)), d = new THREE.Vector3(...this.view).normalize(), cam = this.camera.clone(), pts = this.bounds.map(([x, y, z]) => this.field.localToWorld(this.flat ? new THREE.Vector3(this.lx(x), z, -this.ly(y)) : new THREE.Vector3(this.lx(x), this.ly(y), z)));
     let lo = 8, hi = 260, off = 0;
     for (let pass = 0; pass < 2; pass++) { lo = 8; hi = 260; for (let i = 0; i < 26; i++) { const D = (lo + hi) / 2; cam.position.copy(c).addScaledVector(d, D); cam.lookAt(c); cam.updateMatrixWorld(true); let x = 0, top = -9, bot = 9; for (const p of pts) { const q = p.clone().project(cam); x = Math.max(x, Math.abs(q.x)); top = Math.max(top, q.y); bot = Math.min(bot, q.y); } off = (top + bot) / 2 - (this.margin.bottom - this.margin.top); if (x < 1 - this.margin.x * 2 && (top - bot) / 2 < 1 - this.margin.top - this.margin.bottom) hi = D; else lo = D; } }
     this.playPos.copy(c).addScaledVector(d, hi);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), sh = off * hi * Math.tan((this.camera.fov * Math.PI) / 360); this.playPos.addScaledVector(up, sh); this.playLook.copy(c).addScaledVector(up, sh);
   }
-  private goal(s: Shot, p: THREE.Vector3, l: THREE.Vector3) {
+  protected goal(s: Shot, p: THREE.Vector3, l: THREE.Vector3) {
     if (s === 'play') { p.copy(this.playPos); l.copy(this.playLook); return; }
     const q = s === 'menu' ? this.menu : this.intro; l.set(...q.look); p.set(...q.pos);
-    if (this.camera.aspect < 1) p.sub(l).multiplyScalar(1.15 / Math.max(0.5, this.camera.aspect)).add(l);
+    const as = this.stage.aspect; if (as < 1) p.sub(l).multiplyScalar(1.15 / Math.max(0.5, as)).add(l);
     if (s === 'menu') { const o = p.sub(l), sp = new THREE.Spherical().setFromVector3(o), idle = this.reduced ? 0 : Math.sin(this.t * 0.16) * 0.14; sp.theta += this.yaw + idle; sp.phi = Math.min(1.5, Math.max(0.35, sp.phi + this.pitch)); p.setFromSpherical(sp).add(l); }
   }
   cut(s: Shot) { this.shot = s; this.k = 1; this.goal(s, this.camera.position, this.look); this.camera.lookAt(this.look); }

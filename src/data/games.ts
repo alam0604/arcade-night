@@ -39,15 +39,15 @@ export const GAMES: GameMeta[] = [
     postcard: 'Lantern street, after the last train', load: () => import('../games/invaders'), world: () => import('../world/invaders'), face: 'Dela Gothic One', film: 'They come down with the neon.',
   },
   {
-    id: 'wings', name: 'Lantern Wings', place: 'Hội An', country: 'Vietnam', year: '2013', lat: 15.9, lon: 108.3, color: '#ffb25c', deep: '#3a2a5c',
-    tagline: 'Two worlds, one small bird.',
+    id: 'wings', name: 'Lantern Wings', place: 'Hội An', country: 'Vietnam', year: '2013', lat: 15.9, lon: 108.3, color: '#ffc46a', deep: '#2e1f5e',
+    tagline: 'A journey between worlds.',
     modes: [{ id: 'journey', name: 'Journey', blurb: 'Fly as far as you can' }, { id: 'short', name: 'Two-minute flight', blurb: '2:00', seconds: 120 }],
     par: 3200, tourPar: 1700,
     steps: [{ title: 'Tap to flap', text: 'Space, click or tap.' }, { title: 'Switch worlds', text: 'X or the button. Some walls exist only by day, some only by night.' }, { title: 'Read the colour', text: 'Orange walls are day, blue walls are spirit. Faded means safe.' }],
     keys: [['fire', 'Flap'], ['special', 'Switch worlds']],
     touch: [{ a: 'special', label: 'Switch' }], pad: false,
     story: { head: 'Flappy Bird, 2013', body: ['By Dong Nguyen of Hanoi. He took it down at the height of its fame, worried it was too addictive.'], link: 'Made by one person, played by everyone.', sources: [['Guinness World Records', 'https://www.guinnessworldrecords.com/world-records/381576-first-app-to-be-withdrawn-after-topping-the-apple-app-store-chart'], ['Wikipedia: Flappy Bird', 'https://www.wikipedia.org/wiki/Flappy_Bird']] },
-    postcard: 'River full of lanterns, none of them ours', load: () => import('../games/wings'), world: () => import('../world/wings'), face: 'Charm', film: 'By day a river town. By night, another one.', meter: 'Spirit',
+    postcard: 'River full of lanterns, none of them ours', load: () => import('../games/wings'), world: () => import('../world/wings'), face: 'Charm', film: 'One small bird, two worlds.', meter: 'Spirit',
   },
   {
     id: 'slice', name: 'Tropical Slice', place: 'Queensland', country: 'Australia', year: '2010', lat: -17, lon: 145.6, color: '#ffc02e', deep: '#07494c',
