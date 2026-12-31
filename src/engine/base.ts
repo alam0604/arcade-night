@@ -7,7 +7,7 @@ export const H = 720;
 export type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'alt' | 'special';
 export type PointerKind = 'down' | 'move' | 'up';
 export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen paper, blade and so on. */ picks?: Record<string, string>; /** Fixes the course, for example for a daily flight. */ seed?: number }
-export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number }
+export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number; /** Raises or settles the music, for a game that has a grand moment. */ lift?: (on: boolean) => void }
 
 interface Floater { x: number; y: number; text: string; life: number; color: string; size: number }
 
@@ -89,8 +89,8 @@ export abstract class BaseGame {
   /** Text over a 3D scene. P maps game pixels to screen pixels, k is the size of one game pixel. */
   overlay(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, font: string) {
     c.textAlign = 'center'; this.extras(c, P, k, font);
-    for (const f of this.floaters) { if (f.life <= 0) continue; const [x, y] = P(f.x, f.y); c.globalAlpha = Math.min(1, f.life * 2); if (this.soft) { c.font = `700 ${Math.round(f.size * 1.3 * k)}px ${font}`; c.shadowColor = 'rgba(30,12,60,.7)'; c.shadowBlur = 9 * k; } else { c.font = `${Math.round(f.size * 1.35 * k)}px "Jersey 10", monospace`; c.lineWidth = 5 * k; c.lineJoin = 'round'; c.strokeStyle = 'rgba(10,6,24,.75)'; c.strokeText(f.text, x, y); } c.fillStyle = f.color; c.fillText(f.text, x, y); }
-    if (this.banner.life > 0) { const [x, y] = P(this.w / 2, this.h * 0.36); c.globalAlpha = Math.min(1, this.banner.life * 2); c.font = `${Math.round(44 * k)}px ${font}`; c.lineWidth = 9 * k; c.strokeStyle = 'rgba(10,6,24,.8)'; if (this.soft) { c.font = `700 ${Math.round(62 * k)}px ${font}`; c.shadowColor = 'rgba(30,12,60,.75)'; c.shadowBlur = 22 * k; } else c.strokeText(this.banner.text, x, y); c.fillStyle = '#fff'; c.fillText(this.banner.text, x, y); if (this.banner.sub) { c.font = `600 ${Math.round(18 * k)}px "Sora Variable", sans-serif`; c.lineWidth = 6 * k; c.strokeText(this.banner.sub, x, y + 32 * k); c.fillText(this.banner.sub, x, y + 32 * k); } }
+    for (const f of this.floaters) { if (f.life <= 0) continue; let [x, y] = P(f.x, f.y); c.globalAlpha = Math.min(1, f.life * 2); if (this.soft) { c.font = `${font.includes('Forum') ? 400 : 700} ${Math.round(f.size * 1.3 * k)}px ${font}`; const half = c.measureText(f.text).width / 2 + 12, W = c.canvas.width / (c.getTransform().a || 1); x = Math.max(half, Math.min(W - half, x)); c.shadowColor = 'rgba(30,12,60,.7)'; c.shadowBlur = 9 * k; } else { c.font = `${Math.round(f.size * 1.35 * k)}px "Jersey 10", monospace`; c.lineWidth = 5 * k; c.lineJoin = 'round'; c.strokeStyle = 'rgba(10,6,24,.75)'; c.strokeText(f.text, x, y); } c.fillStyle = f.color; c.fillText(f.text, x, y); }
+    if (this.banner.life > 0) { const [x, y] = P(this.w / 2, this.h * 0.36); c.globalAlpha = Math.min(1, this.banner.life * 2); c.font = `${Math.round(44 * k)}px ${font}`; c.lineWidth = 9 * k; c.strokeStyle = 'rgba(10,6,24,.8)'; if (this.soft) { c.font = `${font.includes('Forum') ? 400 : 700} ${Math.round(62 * k)}px ${font}`; c.shadowColor = 'rgba(30,12,60,.75)'; c.shadowBlur = 22 * k; } else c.strokeText(this.banner.text, x, y); c.fillStyle = '#fff'; c.fillText(this.banner.text, x, y); if (this.banner.sub) { c.font = `600 ${Math.round(18 * k)}px "Sora Variable", sans-serif`; c.lineWidth = 6 * k; c.strokeText(this.banner.sub, x, y + 32 * k); c.fillText(this.banner.sub, x, y + 32 * k); } }
     c.globalAlpha = 1; c.shadowBlur = 0;
   }
   protected extras(_c: CanvasRenderingContext2D, _P: (x: number, y: number) => [number, number], _k: number, _f: string): void {}
@@ -110,6 +110,7 @@ export abstract class BaseGame {
   protected float(x: number, y: number, text: string, color = '#fff', size = 20) {
     const f = this.floaters[this.floatNext];
     this.floatNext = (this.floatNext + 1) % this.floaters.length;
+    if (this.soft) for (let i = 0; i < 4; i++) { const hit = this.floaters.find((q) => q !== f && q.life > 0.15 && Math.abs(q.x - x) < 210 && Math.abs(q.y - y) < 36); if (!hit) break; y = hit.y + 40; }
     f.x = Math.max(40, Math.min(this.w - 40, x)); f.y = y; f.text = text; f.life = 0.9; f.color = color; f.size = size;
   }
   protected bumpCombo(n = 1) { this.combo += n; if (this.combo > this.maxCombo) this.maxCombo = this.combo; }

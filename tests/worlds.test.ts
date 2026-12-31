@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import Slice, { RECIPES, segDist, swipeBonus } from '../src/games/slice';
+import Slice, { AWAKE, ELEMENT, RADIUS, REACTIONS, WINDOW, segDist, swipeBonus, type FruitKind } from '../src/games/slice';
 import Wings, { BIRD_X, DART_TIME, FORMS, GROUND, PROFILE, REGEN, SLOT, WIDTH, landOf, solidAt, touches } from '../src/games/wings';
 import { FACES, SHEET } from '../src/world/crane';
 import { BOTS } from '../src/games/bots';
@@ -10,16 +10,29 @@ import { mergeSave, useStore } from '../src/state/store';
 import { env, run } from './helpers';
 const opt = (mode = 'classic', o = {}) => ({ mode, difficulty: 1 as const, ...o });
 
-describe('Tropical Slice', () => {
-  const put = (g: any, kind: string, x = 450, y = 360) => { const f = g.fruit.find((q: any) => !q.on); Object.assign(f, { on: true, kind, x, y, vx: 0, vy: 0, r: 40, wait: 0, id: Math.random() }); return f; };
+describe('Astral Alchemy', () => {
+  const mk = (mode = 'classic', o = {}, seed = 1) => { const g: any = new Slice(opt(mode, o), env(seed)); g.next = 1e9; return g; };
+  const put = (g: any, kind: any, x = 600, y = 360) => { const f = g.fruit.find((q: any) => !q.on); Object.assign(f, { on: true, kind, x, y, vx: 0, vy: 0, r: RADIUS[kind as FruitKind], wait: 0, sway: 0, id: Math.random() }); return f; };
   it('measures distance to the whole swipe, not just its ends', () => { expect(segDist(50, 10, 0, 0, 100, 0)).toBe(10); expect(segDist(-30, 40, 0, 0, 100, 0)).toBe(50); expect(segDist(3, 4, 0, 0, 0, 0)).toBe(5); });
-  it('cuts fruit a fast swipe jumps right over', () => { const g = new Slice(opt(), env()); put(g, 'mango'); g.pointer('down', 100, 360); g.pointer('move', 800, 360); expect(g.stats.fruit).toBe(1); expect(g.halves.filter((h) => h.on)).toHaveLength(2); });
-  it('does not cut while the pointer is up', () => { const g = new Slice(opt(), env()); put(g, 'mango'); g.pointer('move', 100, 360); g.pointer('move', 800, 360); expect(g.stats.fruit).toBeUndefined(); });
-  it('pays more for three or more in one swipe', () => { expect([1, 2, 3, 5].map(swipeBonus)).toEqual([0, 0, 30, 70]); });
-  it('loses a life to a stone in classic but never in zen', () => { const g = new Slice(opt(), env()); g.cut(put(g, 'stone'), 0); expect(g.lives).toBe(2); const z = run(new Slice(opt('zen'), env(4)), 60) as Slice; expect(z.lives).toBe(3); expect(z.over).toBe(false); });
-  it('ends classic after three misses', () => { const g = run(new Slice(opt(), env()), 60); expect(g.over).toBe(true); expect(g.lives).toBe(0); });
-  it('starts a fruit storm when a recipe is done', () => { const g = new Slice(opt(), env()); g.recipe = 0; for (const k of RECIPES[0].need) g.cut(put(g, k), 0); expect(g.stats.recipes).toBe(1); expect(g.frenzy).toBeGreaterThan(0); });
-  it('gives each element its own effect', () => { for (const [el, n] of [['fire', 2], ['zap', 2], [null, 1]] as const) { const g = new Slice(opt(), env()); g.element = el; g.elemT = 5; put(g, 'lime', 540, 360); g.cut(put(g, 'mango'), 0); expect(g.stats.fruit, String(el)).toBe(n); } const a = new Slice(opt(), env()), b = new Slice(opt(), env()); const fa = put(a, 'lime', 450, 100), fb = put(b, 'lime', 450, 100); b.element = 'ice'; b.elemT = 5; run(a, 0.4); run(b, 0.4); expect(fb.y).toBeLessThan(fa.y); });
+  it('cuts fruit a fast swipe jumps right over, into two halves', () => { const g = mk(); put(g, 'orange'); g.pointer('down', 100, 360); g.pointer('move', 1100, 360); expect(g.stats.fruit).toBe(1); const h = g.halves.filter((q: any) => q.on); expect(h).toHaveLength(2); expect(h[0].side).toBe(-h[1].side); expect(Math.sign(h[0].vy + 70)).not.toBe(Math.sign(h[1].vy + 70)); });
+  it('does not cut while the pointer is up, or fruit that is out of reach', () => { const g = mk(); put(g, 'orange'); g.pointer('move', 100, 360); g.pointer('move', 1100, 360); expect(g.stats.fruit).toBeUndefined(); g.pointer('down', 100, 440); g.pointer('move', 1100, 440); expect(g.stats.fruit).toBeUndefined(); });
+  it('pays more for three or more in one swipe and slows time for four', () => { expect([1, 2, 3, 5].map(swipeBonus)).toEqual([0, 0, 30, 70]); const g: any = new Slice(opt(), { ...env(), reduced: false }); g.next = 1e9; for (let i = 0; i < 4; i++) put(g, 'kiwi', 300 + i * 150); g.pointer('down', 100, 360); g.pointer('move', 1000, 360); g.pointer('up', 1000, 360); expect(g.stats.x_swipe).toBe(4); run(g, 0.2); expect(g.pace).toBeLessThan(0.5); run(g, 1); expect(g.pace).toBeGreaterThan(0.95); });
+  it('starts each reaction from its two fruits, in either order', () => { for (const R of REACTIONS) for (const [a, b] of [R.fruit, [...R.fruit].reverse()]) { const g = mk(); g.lives = 2; g.cut(put(g, a, 100), 0); expect(g.lit(ELEMENT[a as FruitKind])).toBeCloseTo(1); g.cut(put(g, b, 1100), 0); expect(g.stats[R.id], `${a} ${b}`).toBe(1); expect(g.stats.reactions).toBe(1); } });
+  it('misses the reaction when the second cut comes too late', () => { const g = mk('zen'); g.cut(put(g, 'orange'), 0); run(g, WINDOW + 0.1); g.cut(put(g, 'apple'), 0); expect(g.stats.reactions).toBeUndefined(); });
+  it('gives every reaction its own effect', () => {
+    const go = (id: string, before: (g: any) => void = () => {}) => { const g = mk(), R = REACTIONS.find((q) => q.id === id)!; before(g); g.cut(put(g, R.fruit[0], 600, 360), 0); g.cut(put(g, R.fruit[1], 600, 360), 0); return g; };
+    expect(go('nova', (g) => { put(g, 'kiwi', 700, 360); put(g, 'kiwi', 1190, 700); }).stats.fruit).toBe(3); expect(go('storm', (g) => { for (let i = 0; i < 8; i++) put(g, 'kiwi', 300 + i * 90, 300); }).stats.fruit).toBe(8); const f = go('transmute', (g) => { put(g, 'kiwi', 100, 300); put(g, 'curse', 200, 300); }); expect(f.fruit.filter((q: any) => q.on).every((q: any) => q.kind === 'gold')).toBe(true);
+    expect(go('bloom', (g) => (g.lives = 1)).lives).toBe(2); expect(go('bloom').lives).toBe(3); const z = go('frozen'), y = put(z, 'gold', 300, 100); run(z, 0.6); const n = mk(), m = put(n, 'gold', 300, 100); run(n, 0.6); expect(y.y).toBeLessThan(m.y - 20);
+  });
+  it('fills the moons, awakens, doubles the score and forgives misses until it ends', () => {
+    const g = mk(); g.charge = 0.95; put(g, 'curse', 200, 300); g.cut(put(g, 'orange'), 0); g.cut(put(g, 'apple'), 0); run(g, 0.05); expect(g.awake).toBeGreaterThan(11); expect(g.stats.awakenings).toBe(1); expect(g.fruit.some((q: any) => q.on && q.kind === 'curse')).toBe(false); g.score = 0; g.combo = 0; g.cut(put(g, 'kiwi'), 0); expect(g.score).toBe(20);
+    const l = g.lives; Object.assign(put(g, 'kiwi', 600, 900), { vy: 500 }); g.next = 1e9; run(g, 0.3); expect(g.lives).toBe(l); run(g, AWAKE); expect(g.awake).toBe(0); expect(g.marks.some((m: any) => m.what === 'rest')).toBe(true); expect(g.meter).toBeLessThan(0.1);
+  });
+  it('punishes curses by mode', () => { const a = mk(); a.cut(put(a, 'curse'), 0); expect(a.lives).toBe(2); const b = mk('survival'), c0 = b.clock; b.cut(put(b, 'hole'), 0); expect(b.clock).toBe(c0 - 6); const z = run(new Slice(opt('zen'), env(4)), 60) as any; expect(z.over).toBe(false); expect(z.fruit.some((q: any) => q.kind === 'curse' || q.kind === 'hole')).toBe(false); });
+  it('lets a black hole bend the path of nearby fruit', () => { const g = mk('zen'), f = put(g, 'kiwi', 500, 300); put(g, 'hole', 640, 300); run(g, 0.2); expect(f.vx).toBeGreaterThan(5); });
+  it('ends classic after three misses and survival when the clock runs out', () => { const g = run(new Slice(opt(), env()), 60); expect(g.over).toBe(true); expect(g.lives).toBe(0); const s: any = run(new Slice(opt('survival'), env()), 60); expect(s.over).toBe(true); expect(s.elapsed).toBeGreaterThan(18); expect(s.elapsed).toBeLessThan(25); expect(s.stats.x_survived).toBeGreaterThanOrEqual(18); const b: any = run(new Slice(opt('survival'), env(2)), 600, BOTS.slice); expect(b.elapsed).toBeGreaterThan(s.elapsed + 10); expect(b.over).toBe(true); });
+  it('throws every fruit in from every kind of path, always within reach', () => { const kinds = new Set<string>(); let side = 0; for (const aspect of [0.46, 1.6, 2.3]) { const g: any = new Slice(opt('zen'), env(Math.round(aspect * 10))); g.fitView(aspect); for (let i = 0; i < 90 * 120; i++) { g.step(1 / 120); for (const f of g.fruit) if (f.on && f.wait <= 0) { kinds.add(f.kind); if (f.x < 600 - g.span / 2) side++; if (f.y < 600) { expect(f.x).toBeGreaterThan(600 - g.span / 2 - 90); expect(f.x).toBeLessThan(600 + g.span / 2 + 90); } } } } expect(kinds.size).toBe(10); expect(side).toBeGreaterThan(0); });
+  it('reuses its objects over a long run', () => { const g: any = new Slice(opt('zen'), env(5)), a = [...g.fruit, ...g.halves, ...g.marks], T = new Set(g.trail); run(g, 300, BOTS.slice); expect([...g.fruit, ...g.halves, ...g.marks].every((q: any, i: number) => q === a[i])).toBe(true); expect(g.trail.every((q: any) => T.has(q))).toBe(true); expect(g.trail).toHaveLength(28); expect(g.stats.reactions).toBeGreaterThan(5); });
 });
 
 describe('Paper Wings', () => {

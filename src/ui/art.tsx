@@ -2,14 +2,14 @@ import type { ReactNode } from 'react';
 import { GAME, type GameId } from '../data/games';
 import { Icon, Preview } from './bits';
 
-const INK: Record<GameId, string> = { invaders: '#b01464', carrom: '#a4491a', blockverse: '#2c3cae', serpent: '#0b7a58', prism: '#b3400f', slice: '#0c7a6a', wings: '#b8433c' };
+const INK: Record<GameId, string> = { invaders: '#b01464', carrom: '#a4491a', blockverse: '#2c3cae', serpent: '#0b7a58', prism: '#b3400f', slice: '#6636a8', wings: '#b8433c' };
 const scallop = (n: number, r: number, d: number) => Array.from({ length: n * 2 + 1 }, (_, i) => { const a = (i / (n * 2)) * Math.PI * 2, q = i % 2 ? r - d : r; return `${i ? 'L' : 'M'}${100 + Math.cos(a) * q} ${100 + Math.sin(a) * q}`; }).join('');
 const FRAME: Record<GameId, ReactNode> = {
   invaders: <><path d="M62 8h76l54 54v76l-54 54H62L8 138V62z" /><path d="M66 18h68l48 48v68l-48 48H66l-48-48V66z" strokeWidth="1.5" /></>,
   carrom: <><path d={scallop(22, 95, 9)} /><circle cx="100" cy="100" r="78" strokeWidth="1.5" /></>,
   blockverse: <><path d="M8 40h30V10h124v30h30v120h-30v30H38v-30H8z" /><path d="M18 50h30V20h104v30h30v100h-30v30H48v-30H18z" strokeWidth="1.5" /></>,
   serpent: <><ellipse cx="100" cy="100" rx="96" ry="74" /><ellipse cx="100" cy="100" rx="87" ry="65" strokeWidth="1.5" /></>,
-  slice: <><path d={scallop(9, 96, 20)} /><circle cx="100" cy="100" r="70" strokeWidth="1.5" /></>,
+  slice: <><path d="M62 6h76l56 56v76l-56 56H62L6 138V62z" /><path d="M66 18h68l48 48v68l-48 48H66l-48-48V66zM62 6l4 12M138 6l-4 12M194 62l-12 4M194 138l-12-4M138 194l-4-12M62 194l4-12M6 138l12-4M6 62l12 4" strokeWidth="1.5" /></>,
   wings: <><path d="M8 8h146l38 38v146H46L8 154z" /><path d="M18 18h128v36h36v128H54v-36H18zM154 8v38h38M46 192v-38H8M18 18l22 22M182 182l-22-22" strokeWidth="1.5" /></>,
   prism: <><path d="M100 6l94 170H6z" transform="translate(0 6)" /><path d="M100 26l78 142H22z" transform="translate(0 6)" strokeWidth="1.5" /></>,
 };

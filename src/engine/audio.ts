@@ -1,9 +1,12 @@
 /** All sound is synthesised. There are no audio files in this project. */
 export type SfxName =
   | 'shoot' | 'hit' | 'boom' | 'power' | 'hurt' | 'win' | 'lose' | 'click' | 'coin' | 'stamp'
-  | 'move' | 'rotate' | 'lock' | 'clear' | 'big' | 'eat' | 'bounce' | 'brick' | 'wood' | 'wall' | 'pocket' | 'foul' | 'badge' | 'slice' | 'ice' | 'fire' | 'zap' | 'wind' | 'pickup' | 'rustle' | 'fold' | 'unfold' | 'tear' | 'chime' | 'pass';
+  | 'move' | 'rotate' | 'lock' | 'clear' | 'big' | 'eat' | 'bounce' | 'brick' | 'wood' | 'wall' | 'pocket' | 'foul' | 'badge' | 'slice' | 'ice' | 'fire' | 'zap' | 'wind' | 'pickup' | 'rustle' | 'fold' | 'unfold' | 'tear' | 'chime' | 'pass' | 'curse' | 'miss' | 'awaken'
+  | `gem-${'strawberry' | 'kiwi' | 'orange' | 'peach' | 'apple' | 'melon' | 'sun' | 'dragon' | 'moon' | 'gold'}` | `react-${'nova' | 'frozen' | 'transmute' | 'storm' | 'bloom'}` | `blade-${'amethyst' | 'solar' | 'nebula' | 'emerald' | 'lunar' | 'rose'}`;
 
 type Tone = [wave: OscillatorType, from: number, to: number, dur: number, vol: number, delay?: number];
+/** A struck glass bowl: a pure note, one inharmonic partial and a short high click. */
+const glass = (f: number, k: number, d = 0.42): Tone[] => [['sine', f, f * 0.998, d, 0.13], ['sine', f * k, f * k * 0.995, d * 0.5, 0.05], ['triangle', f * 5.2, f * 4, 0.03, 0.05]];
 const TONES: Record<SfxName, Tone[]> = {
   shoot: [['square', 880, 240, 0.09, 0.05]],
   hit: [['square', 300, 180, 0.06, 0.08]],
@@ -31,6 +34,12 @@ const TONES: Record<SfxName, Tone[]> = {
   // Paper sounds are mostly noise, shaped in PAPER below
   rustle: [], fold: [['triangle', 620, 930, 0.07, 0.05, 0.08]], unfold: [['sine', 520, 780, 0.22, 0.06, 0.05], ['sine', 780, 1170, 0.3, 0.04, 0.12]], tear: [['triangle', 210, 90, 0.2, 0.1]], pass: [['sine', 880, 878, 0.22, 0.05]],
   chime: [['sine', 1174.7, 1174, 0.7, 0.1], ['sine', 1760, 1758, 0.9, 0.08, 0.07], ['sine', 2349, 2346, 1, 0.05, 0.15]],
+  curse: [['sawtooth', 130, 38, 0.6, 0.2], ['square', 233, 58, 0.5, 0.07], ['sine', 61, 40, 0.9, 0.3]], miss: [['sine', 392, 262, 0.35, 0.12]],
+  awaken: [['sine', 73, 147, 2.4, 0.25], ...[294, 440, 587, 740, 880, 1175, 1480, 1760].map((f, i): Tone => ['sine', f, f, 2.2 - i * 0.12, 0.085, i * 0.11])],
+  // Every gem rings on its own note, with its own overtones
+  'gem-strawberry': glass(1175, 2.76), 'gem-kiwi': glass(784, 3.01), 'gem-orange': glass(659, 2.4), 'gem-peach': glass(988, 2.01), 'gem-apple': glass(880, 3.5), 'gem-melon': glass(392, 2.2, 0.6), 'gem-sun': glass(523, 4.02, 0.6), 'gem-dragon': glass(1319, 2.51), 'gem-moon': glass(587, 5.1, 0.9), 'gem-gold': [...glass(1047, 2.0, 0.6), ['sine', 1568, 1568, 0.6, 0.07, 0.07], ['sine', 2093, 2093, 0.7, 0.05, 0.14]],
+  'react-nova': [['sawtooth', 180, 34, 0.9, 0.16], ['sine', 440, 1760, 0.35, 0.12], ['sine', 90, 40, 1.1, 0.35]], 'react-frozen': [['sine', 2349, 1175, 1.1, 0.07], ['sine', 3136, 1568, 1.4, 0.05, 0.06], ['triangle', 587, 294, 1.2, 0.08]], 'react-transmute': [523, 659, 784, 1047, 1319, 1568].map((f, i): Tone => ['triangle', f, f, 0.5, 0.08, i * 0.05]), 'react-storm': [['square', 1700, 120, 0.2, 0.06], ['sawtooth', 1100, 70, 0.35, 0.08, 0.06], ['square', 2100, 160, 0.16, 0.05, 0.16], ['sine', 70, 40, 0.8, 0.28]], 'react-bloom': [392, 494, 587, 784, 988].map((f, i): Tone => ['sine', f, f * 1.002, 0.9, 0.09, i * 0.07]),
+  'blade-amethyst': [['sine', 1400, 2100, 0.12, 0.035]], 'blade-solar': [['sawtooth', 300, 520, 0.16, 0.03]], 'blade-nebula': [['sine', 330, 880, 0.24, 0.05], ['sine', 495, 1320, 0.24, 0.03, 0.03]], 'blade-emerald': [['triangle', 700, 520, 0.12, 0.05]], 'blade-lunar': [['sine', 1760, 1318, 0.3, 0.035]], 'blade-rose': [['sine', 988, 1318, 0.18, 0.04]],
   badge: [['triangle', 784, 784, 0.1, 0.16], ['triangle', 1175, 1175, 0.1, 0.16, 0.1], ['triangle', 1568, 1568, 0.35, 0.16, 0.2]],
 };
 /** Short crackles of filtered noise: [delay, length, loudness, pitch]. */
@@ -38,17 +47,17 @@ const PAPER: Partial<Record<SfxName, [number, number, number, number][]>> = {
   rustle: [[0, 0.05, 0.16, 2600], [0.045, 0.08, 0.1, 4200]], fold: [[0, 0.03, 0.22, 5200], [0.05, 0.04, 0.26, 3400], [0.11, 0.05, 0.2, 6000]], unfold: [[0, 0.09, 0.14, 2400], [0.07, 0.12, 0.16, 3600], [0.16, 0.14, 0.1, 5200]],
   tear: Array.from({ length: 11 }, (_, i) => [i * 0.024, 0.03, 0.3 - i * 0.018, 2200 + i * 330] as [number, number, number, number]),
 };
-const NOISY = new Set<SfxName>(['boom', 'hurt', 'stamp', 'big', 'fire']);
+const NOISY = new Set<SfxName>(['boom', 'hurt', 'stamp', 'big', 'fire', 'curse', 'react-nova', 'react-storm']);
 
 /** Original sixteen-step loops. Numbers are scale degrees, null is a rest. */
-interface Track { bpm: number; root: number; scale: number[]; lead: OscillatorType; bass: (number | null)[]; arp: (number | null)[]; kick: string; tick: string; drone?: boolean; voice: 'koto' | 'theremin' | 'flute' | 'string' | 'synth' | 'mallet'; shift: number[]; /** A slow flute line, every other phrase. */ air?: (number | null)[]; /** Soft wind under the music. */ breeze?: boolean }
+interface Track { bpm: number; root: number; scale: number[]; lead: OscillatorType; bass: (number | null)[]; arp: (number | null)[]; kick: string; tick: string; drone?: boolean; voice: 'koto' | 'theremin' | 'flute' | 'string' | 'synth' | 'mallet' | 'bell'; /** Extra notes while the music is lifted. */ high?: number[]; shift: number[]; /** A slow flute line, every other phrase. */ air?: (number | null)[]; /** Soft wind under the music. */ breeze?: boolean }
 const _ = null;
 export const TRACKS: Record<string, Track> = {
   invaders: { bpm: 132, root: 45, scale: [0, 2, 3, 7, 8], lead: 'square', bass: [0, _, 0, 0, _, 0, 0, _, 0, _, 0, 0, _, 0, 3, _], arp: [0, 2, 4, 5, 4, 2, 7, 5, 0, 2, 4, 9, 7, 5, 4, 2], kick: 'x...x...x...x...', tick: '..x...x...x...xx', voice: 'koto', shift: [0, 0, 3, 1] },
   blockverse: { bpm: 112, root: 43, scale: [0, 2, 3, 5, 7, 8, 10], lead: 'triangle', bass: [0, _, 4, _, 0, _, 4, _, 3, _, 0, _, 3, _, 0, _], arp: [7, _, 9, 11, _, 9, 7, _, 6, _, 7, 9, _, 4, _, _], kick: 'x.......x.......', tick: '....x.......x...', voice: 'theremin', shift: [0, 3, 5, 4] },
   serpent: { bpm: 96, root: 48, scale: [0, 2, 4, 7, 9], lead: 'sine', bass: [0, _, _, _, 2, _, _, _, 0, _, _, _, 3, _, _, _], arp: [5, _, 7, _, 9, 7, _, 5, _, 8, _, 7, _, 5, 4, _], kick: 'x.....x...x.....', tick: '..x..x....x..x..', voice: 'flute', shift: [0, 4, 2, 3] },
   carrom: { bpm: 88, root: 50, scale: [0, 1, 4, 5, 7, 8, 11], lead: 'triangle', bass: [0, _, _, _, _, _, 4, _, 0, _, _, _, _, _, _, _], arp: [7, _, _, 8, 7, _, 5, _, 4, _, 5, 4, 1, _, 0, _], kick: 'x..x..x...x..x..', tick: '.x..x..x.x..x.xx', drone: true, voice: 'string', shift: [0, 0, 2, 0] },
-  slice: { bpm: 116, root: 48, scale: [0, 2, 4, 7, 9], lead: 'sine', bass: [0, _, _, 0, _, _, 2, _, 3, _, _, 3, _, 2, _, _], arp: [5, 7, _, 9, _, 7, 8, _, 5, _, 7, 9, _, 10, _, 7], kick: 'x..x..x.x..x..x.', tick: '..x..x.x..x..x.x', voice: 'mallet', shift: [0, 0, 3, 2] },
+  slice: { bpm: 74, root: 45, scale: [0, 2, 4, 6, 7, 9, 11], lead: 'sine', bass: [0, _, _, _, _, _, _, _, 4, _, _, _, _, _, _, _], arp: [7, _, 9, _, 11, _, 13, _, 11, _, 14, _, 9, _, 11, _], high: [14, 16, 18, 16, 21, 18, 16, 20], kick: '................', tick: '................', voice: 'bell', shift: [0, 5, 3, 4], air: [_, _, _, _, 11, _, _, _, _, _, 9, _, _, _, _, _], breeze: true },
   wings: { bpm: 66, root: 50, scale: [0, 2, 3, 7, 8], lead: 'sine', bass: [0, _, _, _, _, _, _, _, 3, _, _, _, _, _, 2, _], arp: [5, _, 7, 8, _, 7, _, 5, 4, _, 5, _, 3, _, _, _], kick: '................', tick: '................', voice: 'koto', shift: [0, 3, 1, 0], air: [7, _, _, _, _, _, 8, _, 9, _, _, _, 7, _, _, _], breeze: true },
   prism: { bpm: 120, root: 45, scale: [0, 2, 4, 5, 7, 9, 10], lead: 'sawtooth', bass: [0, 0, _, 0, 0, _, 0, _, 0, 0, _, 0, 0, _, 4, _], arp: [7, _, 9, _, 11, _, 14, 11, _, 9, _, 11, 9, _, 7, _], kick: 'x...x...x...x...', tick: '..x...x...x...x.', voice: 'synth', shift: [0, 5, 3, 4] },
 };
@@ -102,6 +111,7 @@ class AudioEngine {
     else if (kind === 'theremin') { end = at + len * 2.6; const o = osc('sine', f * 0.94), l = osc('sine', 5.6), lg = c.createGain(); l.frequency.setValueAtTime(5.6, at); lg.gain.value = f * 0.012; l.connect(lg).connect(o.frequency); o.frequency.exponentialRampToValueAtTime(f, at + 0.09); o.connect(g); G.linearRampToValueAtTime(0.075, at + 0.08); G.exponentialRampToValueAtTime(0.0001, end); }
     else if (kind === 'flute') { end = at + len * 2.4; osc('sine', f).connect(g); const h = c.createGain(); h.gain.value = 0.18; osc('triangle', f * 2).connect(h).connect(g); G.linearRampToValueAtTime(0.09, at + 0.05); G.exponentialRampToValueAtTime(0.0001, end); this.hiss(at, 0.07, 0.03, 3200, out, 'bandpass'); }
     else if (kind === 'string') { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 3; b.frequency.setValueAtTime(f * 7, at); b.frequency.exponentialRampToValueAtTime(f * 2, at + 0.5); b.connect(g); const o = osc('sawtooth', f * 1.03); o.frequency.exponentialRampToValueAtTime(f, at + 0.07); o.connect(b); osc('sawtooth', f * 1.5, 6).connect(b); G.exponentialRampToValueAtTime(0.2, at + 0.005); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.9)); }
+    else if (kind === 'bell') { osc('sine', f).connect(g); const h = c.createGain(); h.gain.setValueAtTime(0.32, at); h.gain.exponentialRampToValueAtTime(0.001, at + 0.5); osc('sine', f * 2.76).connect(h).connect(g); osc('sine', f * 1.003).connect(g); G.exponentialRampToValueAtTime(0.085, at + 0.006); G.exponentialRampToValueAtTime(0.0001, (end = at + 1.7)); }
     else if (kind === 'mallet') { osc('sine', f).connect(g); const h = c.createGain(); h.gain.setValueAtTime(0.4, at); h.gain.exponentialRampToValueAtTime(0.001, at + 0.07); osc('sine', f * 4).connect(h).connect(g); G.exponentialRampToValueAtTime(0.17, at + 0.004); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.34)); }
     else { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.setValueAtTime(3400, at); b.frequency.exponentialRampToValueAtTime(500, at + 0.3); b.connect(g); for (const d of [-9, 9]) osc('sawtooth', f, d).connect(b); G.exponentialRampToValueAtTime(0.06, at + 0.006); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.36)); }
     head.connect(out); for (const o of os) { o.start(at); o.stop(end + 0.02); } os[0].onended = () => { os.forEach((o) => o.disconnect()); g.disconnect(); };
@@ -123,12 +133,15 @@ class AudioEngine {
     if (name === 'brick') this.hiss(now, 0.16, 0.12, 5200, this.sfxG, 'highpass'); // glass
     if (name === 'slice' || name === 'wind') this.hiss(now, name === 'slice' ? 0.1 : 0.3, 0.14, name === 'slice' ? 3600 : 1200, this.sfxG, 'bandpass');
     if (name === 'ice') this.hiss(now, 0.12, 0.2, name === 'ice' ? 4800 : 1500, this.sfxG, name === 'ice' ? 'highpass' : 'lowpass');
+    if (name.startsWith('gem-') || name.startsWith('blade-')) this.hiss(now, name === 'blade-solar' ? 0.22 : 0.09, name.startsWith('gem') ? 0.09 : 0.07, name === 'blade-solar' ? 900 : name === 'blade-emerald' ? 2400 : name === 'blade-nebula' ? 1300 : 5600, this.sfxG, 'bandpass');
     for (const [at, len, vol, freq] of PAPER[name] ?? []) this.hiss(now + at, len, vol, freq * (0.88 + Math.random() * 0.24), this.sfxG, 'bandpass');
     if (NOISY.has(name)) this.hiss(now, 0.35, 0.22, name === 'stamp' ? 400 : 1400, this.sfxG);
   };
+  private high = false;
+  lift = (on: boolean) => { this.high = on; };
   private wind: { stop: () => void } | null = null;
   music(id: string | null) {
-    this.wind?.stop(); this.wind = null;
+    this.high = false; this.wind?.stop(); this.wind = null;
     clearInterval(this.timer); this.timer = 0;
     this.drone.forEach((o) => { o.stop(); o.disconnect(); }); this.drone = [];
     this.track = id ? TRACKS[id] ?? null : null; this.stepI = 0;
@@ -155,6 +168,7 @@ class AudioEngine {
       const b = tr.bass[i], a = tr.arp[(i + (bar % 8 >= 4 ? 8 : 0)) % 16];
       if (b !== null) { const f = hz(note(tr, b + sh)); this.tone(['triangle', f, f, len * 1.7, 0.22], this.musicG, t); }
       if (a !== null && bar % 8 !== 0) { const f = hz(note(tr, a + sh) + 12); this.voice(tr.voice, f, t, len); }
+      if (this.high && tr.high && i % 2 === 0) this.voice(tr.voice, hz(note(tr, tr.high[(i / 2 + (bar % 2) * 3) % 8] + sh)), t, len); if (this.high && i % 8 === 0) this.tone(['sine', 98, 49, 0.3, 0.3], this.musicG, t);
       const w = tr.air?.[i]; if (w !== null && w !== undefined && bar % 4 > 1) this.voice('flute', hz(note(tr, w + sh)), t, len * 1.6);
       if (tr.kick[i] === 'x') this.tone(['sine', tr.drone ? 210 : 130, tr.drone ? 95 : 42, 0.14, 0.32], this.musicG, t);
       if (tr.tick[i] === 'x') this.hiss(t, 0.04, 0.07, 6500, this.musicG, 'highpass');

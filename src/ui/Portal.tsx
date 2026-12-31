@@ -9,7 +9,7 @@ export function Portal({ id, open, error, onRetry }: { id: GameId; open: boolean
   const [gone, setGone] = useState(false), g = GAME[id];
   useEffect(() => { if (!open) { setGone(false); return; } const t = setTimeout(() => setGone(true), 1300); return () => clearTimeout(t); }, [open]);
   if (gone) return null;
-  const cells = id === 'blockverse' ? 60 : id === 'serpent' ? 26 : id === 'wings' ? 7 : 0;
+  const cells = id === 'blockverse' ? 60 : id === 'serpent' ? 26 : id === 'wings' ? 7 : id === 'slice' ? 7 : 0;
   return <div className={`portal ${open ? 'open' : ''}`} data-world={id} role="status" aria-label={open ? undefined : `Opening ${g.name}`} style={{ '--face': `"${g.face}"` } as any}>
     <div className="pa" /><div className="pb" />{cells > 0 && <div className="pc">{Array.from({ length: cells }, (_, i) => <i key={i} style={{ '--i': i, '--r': (i * 37) % 23 } as any} />)}</div>}
     <div className="pt"><span>{g.place}</span>{error ? <button className="play" onClick={onRetry}>Did not load. Try again</button> : <em aria-hidden="true"><i /><i /><i /><i /><i /></em>}</div></div>;

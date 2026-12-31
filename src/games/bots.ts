@@ -35,8 +35,8 @@ export const BOTS: Record<string, (g: any) => void> = {
   },
   carrom(g) { if (g.phase !== 'place') return; const p = planShot(g.discs, g.match, g.env.rng, 0.03); g.striker.x = p.x; g.angle = p.angle; if (!g.strike(p.power)) { for (let x = 110; x <= 430; x += 8) { g.striker.x = x; if (g.placeOk) break; } g.strike(0.7); } },
   slice(g) {
-    const foes = g.fruit.filter((f: any) => f.on && f.wait <= 0 && f.y < g.h - 60 && f.vy > -420), stones = foes.filter((f: any) => f.kind === 'stone'), t = foes.filter((f: any) => f.kind !== 'stone').sort((a: any, b: any) => b.y - a.y)[0];
-    if (!t) { if (g.cutting) g.pointer('up', g.cx, g.cy); return; } const a = g.env.rng() * 6.28, x0 = t.x - Math.cos(a) * 80, y0 = t.y - Math.sin(a) * 80, x1 = t.x + Math.cos(a) * 60, y1 = t.y + Math.sin(a) * 60; if (stones.some((s: any) => segDist(s.x, s.y, x0, y0, x1, y1) < 50)) return; if (g.env.rng() < 0.45) return; g.pointer('down', x0, y0); g.pointer('move', x1, y1); g.pointer('up', x1, y1);
+    const bad = (k: string) => k === 'curse' || k === 'hole', stones = g.fruit.filter((f: any) => f.on && f.wait <= 0 && bad(f.kind)); let t: any = null; for (const f of g.fruit) if (f.on && f.wait <= 0 && !bad(f.kind) && f.y < 640 && f.vy > -260 && (!t || f.y > t.y)) t = f;
+    if (!t) { if (g.cutting) g.pointer('up', g.cx, g.cy); return; } const a = g.env.rng() * 6.28, x0 = t.x - Math.cos(a) * 80, y0 = t.y - Math.sin(a) * 80, x1 = t.x + Math.cos(a) * 60, y1 = t.y + Math.sin(a) * 60; if (stones.some((s: any) => segDist(s.x, s.y, x0, y0, x1, y1) < 52)) return; if (g.env.rng() < 0.45) return; g.pointer('down', x0, y0); g.pointer('move', x1, y1); g.pointer('up', x1, y1);
   },
   wings(g) {
     if (!g.started) return g.flap(); const bx = g.dist + BIRD_X; let n: any = null; for (const q of g.gates) if (q.on && q.x + q.w / 2 > bx - 18 && (!n || q.x < n.x)) n = q;

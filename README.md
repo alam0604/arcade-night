@@ -9,7 +9,7 @@ Seven arcade games from seven places, rebuilt from scratch and joined into one t
 | Blockverse | Moscow | Tetris, 1984 |
 | Serpent | The Atlantic (San Diego to Finland) | Blockade, 1976, and Nokia's Snake, 1997 |
 | Prism Breaker | California | Breakout, 1976 |
-| Tropical Slice | Queensland | Fruit Ninja, 2010 (Brisbane) |
+| Astral Alchemy | Queensland | Fruit Ninja, 2010 (Brisbane) |
 | Paper Wings | Kyoto | The oldest known book of recreational origami, 1797, and Flappy Bird, 2013 |
 
 Each game is played inside its own 3D world, built in code with Three.js:
@@ -19,7 +19,7 @@ Each game is played inside its own 3D world, built in code with Three.js:
 - **Blockverse**: a puzzle machine with working dials and gears, among constructivist towers and space-age monuments.
 - **Serpent**: a floating forest island with a running stream, day and night, and a serpent with a face.
 - **Prism Breaker**: glass bricks in a 1980s arcade hall that opens onto a striped sunset.
-- **Tropical Slice**: a rainforest clearing with waterfalls and floating islands, passing from day to sunset, moonlight and dawn.
+- **Astral Alchemy**: a candlelit observatory adrift among galaxies, whose walls dissolve into a palace above the clouds.
 - **Paper Wings**: a world of cut and folded paper seen straight on. Sakura Valley, the Paper Village, the Floating Kingdom and the Moonlit Garden, each sheet dropping a shadow on the one behind it.
 
 All artwork, music and code here is original. ARCADIA is not affiliated with the makers of the games it celebrates.
@@ -41,7 +41,7 @@ npm run build:single  # one self-contained HTML file in dist-single/
 - **Seven complete games** with modes, three difficulties, touch and remappable keys, pause, full screen, music and effects.
 - **World tour.** Seven timed stops. One score out of 1,000 per stop, a stamp per stop and a card to share.
 - **Arcade passport.** A pixel world map, seven stamps, seven postcards, and a sourced history of each game.
-- **Progression.** XP, titles, 22 badges, three daily challenges and one weekly, five themes (one is secret).
+- **Progression.** XP, titles, 29 badges, three daily challenges and one weekly, five themes (one is secret).
 - **Unlockables.** Blades and birds, earned by playing.
 - **A short film** on a first visit to each world.
 - **Rankings** saved on the device, and labelled that way. No invented players.
@@ -59,7 +59,9 @@ npm run build:single  # one self-contained HTML file in dist-single/
 
 **Prism Breaker.** Eight handmade levels stored as text, six brick types, multiball, wide paddle, laser, slow, piercing. The ball is substepped so it cannot pass through a brick.
 
-**Tropical Slice.** Cutting measures the distance from each fruit to the whole path of the blade, so a fast swipe cannot skip over one. Four timed elements, five recipes, golden fruit, and Classic, Time attack and Zen modes.
+**Astral Alchemy.** A swipe is tested as a line between the last two pointer positions, not as a point, so a fast cut cannot skip over a fruit. Ten gemstone fruits carry elements. Cut two that react within 1.1 seconds and one of five reactions fires: Supernova, Life Bloom, Golden Transmutation, Cosmic Storm or Frozen Time. Combos and reactions fill seven moons, and the seventh starts an Astral Awakening, twelve seconds of double points with no curses. Curses are dark crystals and black holes, which bend the paths of nearby fruit. Modes are Classic, Survival and Zen.
+
+The observatory and the palace are full 3D models in `src/world/halls.ts`, drawn once when the world opens and kept as textures, so detail and shadows there cost nothing during play. Only what moves is drawn live: rings, books, bottles, crystals, fruit and light. Every fruit half exists from the start and is reused. All gems share one material in `src/world/gems.ts`, which fakes refraction and paints each interior in the shader.
 
 **Paper Wings.** One button to flap, and three forms to fold into. The dart is small and holds its line for a moment, then dives. The butterfly is light and drifts. Folding costs energy that comes back in crane form. The course depends only on a seed and the difficulty, so the daily flight is the same for everyone. A test searches the generated courses with the game's own physics, outlines, wind and moving gaps, and fails if a plain crane has no way through. Collisions use the drawn outline of each obstacle, not a box around it.
 
