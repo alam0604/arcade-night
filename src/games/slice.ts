@@ -51,7 +51,9 @@ export default class AstralAlchemy extends BaseGame {
   constructor(o: GameOptions, e: GameEnv) { super(o, e); this.showLives = o.mode === 'classic'; this.full = this.lives = [5, 3, 3][o.difficulty]; this.blade = `blade-${o.picks?.blade ?? 'amethyst'}` as SfxName; }
   fitView(a: number) { this.span = clamp(this.h * a * 0.9, 400, 1120); }
   get chain() { return 1 + Math.min(4, Math.floor(this.combo / 12)); }
-  get meter() { return this.awake > 0 ? this.awake / AWAKE : this.charge; }
+  get meter() { return this.awake > 0 ? this.awake / AWAKE : this.charge / this.need; }
+  /** Each Awakening asks for more than the last, so it stays an event. */
+  private get need() { return 1 + 0.6 * (this.stats.awakenings ?? 0); }
   override get timeLeft() { return this.opt.mode === 'survival' ? Math.max(0, this.clock) : super.timeLeft; }
   /** 1 just after an element was cut, falling to 0 as its chance to react runs out. */
   lit(e: Element) { return clamp(1 - (this.elapsed - this.seen[e]) / WINDOW, 0, 1); }
@@ -115,7 +117,7 @@ export default class AstralAlchemy extends BaseGame {
 
   protected update(real: number) {
     this.freeze = Math.max(0, this.freeze - real); this.slowT = Math.max(0, this.slowT - real); this.pace += ((this.slowT > 0 ? 0.28 : this.freeze > 0 ? 0.4 : 1) - this.pace) * Math.min(1, real * 11); const dt = real * this.pace * (1 + Math.min(0.35, this.elapsed * 0.0022));
-    if (this.awake > 0) { if ((this.awake -= real) <= 0) { this.awake = 0; this.env.lift?.(false); this.mark('rest', 'gold', 600, 360); } } else if (this.charge >= 1) this.awaken();
+    if (this.awake > 0) { if ((this.awake -= real) <= 0) { this.awake = 0; this.env.lift?.(false); this.mark('rest', 'gold', 600, 360); } } else if (this.charge >= this.need) this.awaken();
     if (this.opt.mode === 'survival') { this.clock -= real * (1 + this.elapsed / 80); this.stats.x_survived = Math.floor(this.elapsed); if (this.clock <= 0) return this.finish(false); }
     const T = this.trail; for (let i = 0; i < this.trailN; i++) T[i].t += real; while (this.trailN && T[0].t > 0.24) { const p = T.shift()!; T.push(p); this.trailN--; } for (const b of this.bolts) b.t = Math.max(0, b.t - real);
     const kx = (this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0), ky = (this.held.has('down') ? 1 : 0) - (this.held.has('up') ? 1 : 0); if (kx || ky) this.sweep(clamp(this.cx + kx * 1150 * real, 40, this.w - 40), clamp(this.cy + ky * 1150 * real, 40, this.h - 20), this.held.has('fire')); if (this.over) return;

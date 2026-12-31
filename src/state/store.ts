@@ -62,7 +62,7 @@ export const useStore = create<State>()(
       record: (r, legSeconds) => {
         const { player, out } = applyResult(get().player, r, new Date(r.at), legSeconds ? legPar(r.game, legSeconds) : undefined);
         const board = r.friendly || r.score <= 0 || r.tour ? get().board : addEntry(get().board, { id: uid(), player: player.id, name: player.name, avatar: player.avatar, board: r.game, score: r.score, norm: out.norm, at: r.at });
-        set({ player, board }); announce(out); return out;
+        set({ player, board }); announce(out, r.game === 'slice' || r.game === 'wings'); return out;
       },
       finishTour: (t) => {
         const p: Player = { ...get().player, achievements: { ...get().player.achievements }, tours: [...get().player.tours, t].slice(-20) };
@@ -87,10 +87,11 @@ export const useStore = create<State>()(
     },
   ),
 );
-function announce(o: Outcome) {
+/** Two games name new badges on their own result, so no pop-up repeats them there. */
+function announce(o: Outcome, shown = false) {
   const t = useStore.getState().toast;
   if (o.levelUp) t({ kind: 'level', title: `Level ${o.levelUp}`, text: 'You levelled up', icon: 'star' });
   if (o.postcard) t({ kind: 'postcard', title: 'New postcard', text: 'It is waiting in your passport' });
   o.challenges.forEach((c) => t({ kind: 'challenge', title: 'Challenge complete', text: `${c.text}. +${c.xp} XP`, icon: c.game }));
-  o.achievements.forEach((a) => t({ kind: 'badge', title: a.name, text: a.text, icon: a.icon }));
+  if (!shown) o.achievements.forEach((a) => t({ kind: 'badge', title: a.name, text: a.text, icon: a.icon }));
 }

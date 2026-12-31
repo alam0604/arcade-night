@@ -184,6 +184,7 @@ body:has(.cab[data-world='slice']) .nav { display: none; } .cab[data-world='slic
 @media (max-height: 640px) and (min-width: 901px) { .astral h1 { font-size: 50px; } .astral { gap: 3px; } .hero-slot { min-height: 100px; } .gemsheet { padding: 36px 50px 26px; gap: 6px; } }
 @media (prefers-reduced-motion: reduce) { .astral > *, .gemsheet > *, .mixes { animation: none; } }
 
+body:has(.gemsheet, .verso) .toasts { top: auto; bottom: 14px; }
 /* Paper Wings has no panels: words float in the scene */
 [data-world='wings'] { --ink2: #30364f; --rad: 50%; --br: 0; --panel: rgba(255,248,236,.6); --bt: #30364f; --bi: #fff6e6; --hc: #30364f; --pm: #565b76; --pi: #30364f; --ch: rgba(48,54,79,.12); --on: #30364f; --oni: #fff6e6; --h: 44px; }
 body:has(.cab[data-world='wings']) .nav { display: none; } .cab[data-world='wings'] { height: 100svh; touch-action: none; } [data-world='wings'] .hud { display: none; } [data-world='wings'] .vig { background: none; transition: background .5s; } [data-world='wings'][data-phase='brief'] .vig { background: linear-gradient(90deg, rgba(255,243,226,.74) 8%, rgba(255,243,226,.42) 32%, transparent 52%); }
