@@ -21,15 +21,15 @@ export abstract class World {
   gw: number = W; gh: number = H;
   protected bits: Bit[] = []; protected debris!: Swarm; private bitAt = 0;
   private shot: Shot = 'intro'; private k = 1; private from = new THREE.Vector3(); private fromLook = new THREE.Vector3(); private look = new THREE.Vector3(); private dur = 1;
-  protected yaw = 0; protected pitch = 0; protected playPos = new THREE.Vector3(); protected playLook = new THREE.Vector3(); side = 0; private slide = 1; private shake = 0;
+  protected yaw = 0; protected pitch = 0; protected playPos = new THREE.Vector3(); protected playLook = new THREE.Vector3(); side = 0; protected slide = 1; private shake = 0;
   /** true: a board you look down on. false: an upright screen. */
   abstract flat: boolean;
   /** View direction from the board toward the camera while playing. */
   abstract view: [number, number, number];
   abstract menu: { pos: [number, number, number]; look: [number, number, number] };
   abstract intro: { pos: [number, number, number]; look: [number, number, number] };
-  /** Focus distance, sharp half-depth, distance at which blur is full, and blur size in pixels. */
-  dof: [number, number, number, number] | null = null;
+  /** Where the result page sits on the canvas in CSS pixels, for worlds that draw it themselves. */
+  page: { x: number; y: number; w: number; h: number } | null = null;
   bloom = 0.6; exposure = 1; margin = { x: 0.02, top: 0.03, bottom: 0.03 };
   /** Pixels the scene moves right and up to clear a menu panel. */
   lift = 0;
@@ -47,7 +47,7 @@ export abstract class World {
     this.scene.add(this.field); await this.build();
     this.debris = new Swarm(this.debrisGeo(), this.debrisMat(), 420, this.field);
     for (let i = 0; i < 420; i++) this.bits.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, life: 0, max: 1, size: 1, c: col('#fff'), g: 0 });
-    this.stage.attach(this.scene, this.camera, this.bloom, this.exposure, this.dof); this.stage.fit(); this.reframe(); this.cut('intro');
+    this.stage.attach(this.scene, this.camera, this.bloom, this.exposure); this.stage.fit(); this.reframe(); this.cut('intro');
     this.stage.renderer.compile(this.scene, this.camera);
   }
   /** Game pixels to playfield units. h is height off the board. */

@@ -10,7 +10,7 @@ Seven arcade games from seven places, rebuilt from scratch and joined into one t
 | Serpent | The Atlantic (San Diego to Finland) | Blockade, 1976, and Nokia's Snake, 1997 |
 | Prism Breaker | California | Breakout, 1976 |
 | Tropical Slice | Queensland | Fruit Ninja, 2010 (Brisbane) |
-| Lantern Wings | Hội An | Flappy Bird, 2013 (Hanoi) |
+| Paper Wings | Kyoto | The oldest known book of recreational origami, 1797, and Flappy Bird, 2013 |
 
 Each game is played inside its own 3D world, built in code with Three.js:
 
@@ -20,7 +20,7 @@ Each game is played inside its own 3D world, built in code with Three.js:
 - **Serpent**: a floating forest island with a running stream, day and night, and a serpent with a face.
 - **Prism Breaker**: glass bricks in a 1980s arcade hall that opens onto a striped sunset.
 - **Tropical Slice**: a rainforest clearing with waterfalls and floating islands, passing from day to sunset, moonlight and dawn.
-- **Lantern Wings**: a clay-style miniature through a fixed orthographic lens. Emerald Valley, Lantern Village, Spirit Forest and Celestial Kingdom, each with a spirit version.
+- **Paper Wings**: a world of cut and folded paper seen straight on. Sakura Valley, the Paper Village, the Floating Kingdom and the Moonlit Garden, each sheet dropping a shadow on the one behind it.
 
 All artwork, music and code here is original. ARCADIA is not affiliated with the makers of the games it celebrates.
 
@@ -61,7 +61,9 @@ npm run build:single  # one self-contained HTML file in dist-single/
 
 **Tropical Slice.** Cutting measures the distance from each fruit to the whole path of the blade, so a fast swipe cannot skip over one. Four timed elements, five recipes, golden fruit, and Classic, Time attack and Zen modes.
 
-**Lantern Wings.** Two worlds share one course. Some walls exist in only one of them, forks offer a different gap in each, and switching costs energy that recharges. New lands arrive as the score grows, without a break. A test searches every generated course, using the game's own physics and energy rules, and fails if there is no way through. The world switch is a mask in screen space that every material, the sky and the sea share, so both worlds are visible at once while the ripple spreads.
+**Paper Wings.** One button to flap, and three forms to fold into. The dart is small and holds its line for a moment, then dives. The butterfly is light and drifts. Folding costs energy that comes back in crane form. The course depends only on a seed and the difficulty, so the daily flight is the same for everyone. A test searches the generated courses with the game's own physics, outlines, wind and moving gaps, and fails if a plain crane has no way through. Collisions use the drawn outline of each obstacle, not a box around it.
+
+The bird is one square sheet. `src/world/crane.ts` holds its crease pattern once, and the crane, the dart, the butterfly and the page that shows the final score are the same 36 facets moved to other places. In `src/world/paper.ts` a builder finds the folds between facets and stores them as an attribute, so creases, pulp fibres and cut edges are drawn by one small material without line meshes. Scenery folds up from flat as it enters, in the vertex shader.
 
 ## Scoring across games
 

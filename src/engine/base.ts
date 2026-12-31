@@ -6,8 +6,8 @@ export const H = 720;
 
 export type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'alt' | 'special';
 export type PointerKind = 'down' | 'move' | 'up';
-export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen bird, blade and so on. */ picks?: Record<string, string> }
-export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number; /** Called when a game moves between its two worlds. */ realm?: (other: boolean) => void }
+export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen paper, blade and so on. */ picks?: Record<string, string>; /** Fixes the course, for example for a daily flight. */ seed?: number }
+export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number }
 
 interface Floater { x: number; y: number; text: string; life: number; color: string; size: number }
 

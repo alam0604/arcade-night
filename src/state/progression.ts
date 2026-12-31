@@ -1,5 +1,6 @@
 /** Pure progression rules. No storage, no clock, no React: everything here is unit-tested. */
 import { GAME, GAMES, type GameId } from '../data/games';
+import { allOpen } from '../data/picks';
 import { mulberry } from '../engine/base';
 
 export interface Result { game: GameId; mode: string; difficulty: 0 | 1 | 2; score: number; seconds: number; maxCombo: number; level: number; won: boolean; stats: Record<string, number>; at: number; tour?: boolean; friendly?: boolean }
@@ -49,8 +50,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'multi', name: 'Light Show', text: 'Keep six balls in play at once', icon: 'prism', test: (_, r) => S(r, 'prism', 'balls') >= 6 },
   { id: 'chef', name: 'Head Chef', text: 'Finish three recipes in one Tropical Slice run', icon: 'slice', test: (_, r) => S(r, 'slice', 'recipes') >= 3 },
   { id: 'onecut', name: 'Clean Cut', text: 'Slice five fruits in one swipe', icon: 'slice', test: (_, r) => S(r, 'slice', 'x_swipe') >= 5 },
-  { id: 'between', name: 'Between Worlds', text: 'Slip through five walls in one Lantern Wings flight', icon: 'wings', test: (_, r) => S(r, 'wings', 'screens') >= 5 },
-  { id: 'river', name: 'River of Lanterns', text: 'Find the hidden river', icon: 'wings', test: (_, r) => S(r, 'wings', 'rivers') >= 1 },
+  { id: 'fold1', name: 'First Fold', text: 'Complete a flight in Paper Wings', icon: 'wings', test: (_, r) => r?.game === 'wings' },
+  { id: 'thousand', name: 'Thousand Wings', text: 'Pass 100 obstacles in all', icon: 'wings', test: (p) => (p.totals['wings.gates'] ?? 0) >= 100 },
+  { id: 'folder', name: 'Master Folder', text: 'Pass an obstacle in all three forms in one flight', icon: 'wings', test: (_, r) => S(r, 'wings', 'x_forms') >= 3 },
+  { id: 'moonlit', name: 'Moonlight Traveller', text: 'Reach the Moonlit Garden', icon: 'wings', test: (_, r) => S(r, 'wings', 'x_land') >= 4 },
+  { id: 'perfect', name: 'Perfect Flight', text: 'Pass 25 obstacles in a row without folding', icon: 'wings', test: (_, r) => S(r, 'wings', 'x_pure') >= 25 },
+  { id: 'master_paper', name: 'Paper Master', text: 'Unlock every paper and print', icon: 'wings', test: (p) => allOpen('wings', p) },
   { id: 'tour', name: 'Round Trip', text: 'Finish a world tour', icon: 'star', test: (p) => p.tours.length >= 1 },
   { id: 'tour3', name: 'Grand Tourist', text: 'Average 600 a stop on a grand tour', icon: 'star', test: (p) => p.tours.some((t) => !t.quick && t.total / (t.stops ?? 5) >= 600) },
   { id: 'cards', name: 'Pen Pal', text: 'Collect every postcard', icon: 'star', test: (p) => GAMES.every((g) => p.postcards[g.id]) },
@@ -71,7 +76,7 @@ const DAILY: Tpl[] = [
 ];
 const NEW_DAILY: Tpl[] = [
   ['slice', 'Slice {n} fruits in one run', [60, 90, 120], st('fruit')], ['slice', 'Finish {n} recipes', [2, 3], st('recipes')], ['slice', 'Slice {n} fruits in one swipe', [4, 5], st('x_swipe')],
-  ['wings', 'Fly {n} metres', [250, 400], st('x_distance')], ['wings', 'Collect {n} lanterns', [25, 40], st('lanterns')], ['wings', 'Slip through {n} walls', [3, 5], st('screens')],
+  ['wings', 'Fly {n} metres', [250, 400], st('x_distance')], ['wings', 'Collect {n} golden stars', [3, 5], st('stars')], ['wings', 'Thread {n} slots as a dart', [1, 2], st('slots')], ['wings', 'Pass {n} obstacles in a row without folding', [12, 20], st('x_pure')],
 ];
 DAILY.push(...NEW_DAILY);
 const WEEKLY: Tpl[] = [
@@ -79,7 +84,7 @@ const WEEKLY: Tpl[] = [
   ['carrom', 'Win a board on Hard', [1], (r) => (r.difficulty === 2 ? r.stats.wins ?? 0 : 0)], ['prism', 'Clear {n} levels in one run', [5], st('levels')],
   ['slice', 'Finish {n} recipes in one run', [6], st('recipes')], ['wings', 'Fly {n} metres', [900], st('x_distance')], 
 ];
-const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
+export const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
 const make = (t: Tpl, id: string, rnd: () => number, xp: number): Challenge => { const goal = t[2][(rnd() * t[2].length) | 0]; return { id, game: t[0], text: t[1].replace('{n}', String(goal)), goal, xp, read: t[3] }; };
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Monday of the week, as a day key. */

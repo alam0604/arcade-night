@@ -4,7 +4,7 @@ import { COLS, ROWS, cellsOf, fits, fullRows, type Grid } from './blockverse';
 import { DX, DY, GH, GW, isReverse, wrap, type Dir } from './serpent';
 import { planShot } from './carrom';
 import { segDist } from './slice';
-import { BIRD_X, solidIn } from './wings';
+import { BIRD_X } from './wings';
 
 const hold = (g: any, a: string, on: boolean) => g.action(a, on);
 export const BOTS: Record<string, (g: any) => void> = {
@@ -39,8 +39,8 @@ export const BOTS: Record<string, (g: any) => void> = {
     if (!t) { if (g.cutting) g.pointer('up', g.cx, g.cy); return; } const a = g.env.rng() * 6.28, x0 = t.x - Math.cos(a) * 80, y0 = t.y - Math.sin(a) * 80, x1 = t.x + Math.cos(a) * 60, y1 = t.y + Math.sin(a) * 60; if (stones.some((s: any) => segDist(s.x, s.y, x0, y0, x1, y1) < 50)) return; if (g.env.rng() < 0.45) return; g.pointer('down', x0, y0); g.pointer('move', x1, y1); g.pointer('up', x1, y1);
   },
   wings(g) {
-    if (!g.started) return g.flap(); const bx = g.dist + BIRD_X, next = g.gates.filter((q: any) => q.on && q.x + q.w / 2 > bx - 20).sort((a: any, b: any) => a.x - b.x), sc = next.find((q: any) => q.kind === 'screen' && q.x - bx < 150); if (sc && solidIn(sc.realm, g.spirit)) g.shift();
-    const n = next.find((q: any) => q.kind !== 'screen' && solidIn(q.realm, g.spirit)), goal = n && n.x - bx < 330 ? g.gateY(n) + n.size * 0.24 : 300; if (g.y > goal && g.vy > -60) g.flap();
+    if (!g.started) return g.flap(); const bx = g.dist + BIRD_X; let n: any = null; for (const q of g.gates) if (q.on && q.x + q.w / 2 > bx - 18 && (!n || q.x < n.x)) n = q;
+    const goal = n && n.x - bx < 330 ? g.gateY(n) + n.size * 0.22 : 300; if (g.y > goal && g.vy > -60) g.flap();
   },
   prism(g) { if (g.balls.some((b: any) => b.stuck)) g.launch(); const b = g.balls.filter((q: any) => q.vy > 0).sort((a: any, c: any) => c.y - a.y)[0]; const d = g.drops.find((q: any) => q.on && q.y > 500), x = b ? b.x + (g.env.rng() - 0.5) * g.pw * 0.5 : d?.x ?? 270; g.pointer('move', x, 0); },
 };
