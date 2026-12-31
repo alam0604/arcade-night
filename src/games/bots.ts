@@ -5,7 +5,6 @@ import { DX, DY, GH, GW, isReverse, wrap, type Dir } from './serpent';
 import { planShot } from './carrom';
 import { segDist } from './slice';
 import { BIRD_X, solidIn } from './wings';
-import { SLING } from './fury';
 
 const hold = (g: any, a: string, on: boolean) => g.action(a, on);
 export const BOTS: Record<string, (g: any) => void> = {
@@ -42,15 +41,6 @@ export const BOTS: Record<string, (g: any) => void> = {
   wings(g) {
     if (!g.started) return g.flap(); const bx = g.dist + BIRD_X, next = g.gates.filter((q: any) => q.on && q.x + q.w / 2 > bx - 20).sort((a: any, b: any) => a.x - b.x), sc = next.find((q: any) => q.kind === 'screen' && q.x - bx < 150); if (sc && solidIn(sc.realm, g.spirit)) g.shift();
     const n = next.find((q: any) => q.kind !== 'screen' && solidIn(q.realm, g.spirit)), goal = n && n.x - bx < 330 ? g.gateY(n) + n.size * 0.24 : 300; if (g.y > goal && g.vy > -60) g.flap();
-  },
-  fury(g) {
-    if (g.phase === 'fly') { const f = g.flyers[0], t = g.targets[0]; if (f && t && !f.used) { const p = f.body.getPosition(), q = t.body.getPosition(), d = Math.hypot(p.x - q.x, p.y - q.y); if (f.kind === 'hare' ? f.age > 0.9 : f.kind === 'lynx' ? f.age > 0.7 : d < 2.8 || f.hit) { g.target.set(q.x, q.y); g.ability(); } } return; }
-    if (g.phase !== 'aim' || !g.targets.length) return; const t = g.targets[(g.env.rng() * g.targets.length) | 0].body.getPosition(), dx = t.x - SLING.x, dy = t.y + g.env.rng() * 0.8 - SLING.y, v = 18 + g.env.rng() * 2.4, k = (10 * dx * dx) / (2 * v * v), D = dx * dx - 4 * k * (k + dy); if (D < 0) return; const a = Math.atan((dx - (g.env.rng() < 0.75 ? 1 : -1) * Math.sqrt(D)) / (2 * k)) + (g.env.rng() - 0.5) * 0.05, L = (v / 20.5) * 3; g.drag = { x: -Math.cos(a) * L, y: -Math.sin(a) * L }; g.launch();
-  },
-  rush(g) {
-    if (g.move) return; const v = g.speed, look = v * 0.95 + 6, cost = (l: number) => { let c = Math.abs(l - g.lane) * 0.6; for (const o of g.obs) { if (!o.on || o.lane !== l || o.hit) continue; const z = g.obsZ(o) - g.dist; if (z + o.len < 0 || z > look * (o.k ? 1.6 : 1)) continue; c += o.kind === 'low' || o.kind === 'high' || o.kind === 'bike' ? 1.2 : o.kind === 'roof' ? (z > 5.5 || g.y > 2 ? 0.4 : 40) : 60 - Math.max(0, z) * 0.3; } return c; };
-    const beside = (l: number) => g.obs.some((o: any) => o.on && o.lane === l && ((z) => z < 3 && z + o.len > -1)(g.obsZ(o) - g.dist) && !(o.kind === 'roof' && g.y > 2.6)); let best = g.lane, bc = cost(g.lane); for (const l of [g.lane - 1, g.lane + 1]) if (l >= 0 && l < 3 && !beside(l)) { const far = l === 1 ? Math.min(cost(1), cost(2 - g.lane) + 4) : cost(l); if (far < bc - 0.1) { best = l; bc = far; } } if (best !== g.lane) g.steer(best - g.lane);
-    const o = g.obs.filter((q: any) => q.on && q.lane === g.lane && !q.hit && g.obsZ(q) - g.dist > -0.5).sort((a: any, b: any) => g.obsZ(a) - g.obsZ(b))[0]; if (g.near() && g.energy > 0.34) { g.parkour(); return; } if (!o) return; const z = g.obsZ(o) - g.dist, rel = v * (1 + o.k); if ((o.kind === 'low' || o.kind === 'bike') && z < rel * 0.24) g.jump(); if (o.kind === 'high' && z < rel * 0.25 && g.slideT <= 0.1) g.duck();
   },
   prism(g) { if (g.balls.some((b: any) => b.stuck)) g.launch(); const b = g.balls.filter((q: any) => q.vy > 0).sort((a: any, c: any) => c.y - a.y)[0]; const d = g.drops.find((q: any) => q.on && q.y > 500), x = b ? b.x + (g.env.rng() - 0.5) * g.pw * 0.5 : d?.x ?? 270; g.pointer('move', x, 0); },
 };

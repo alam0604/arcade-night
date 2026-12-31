@@ -11,8 +11,6 @@ import serpent from '../assets/serpent.webp';
 import prism from '../assets/prism.webp';
 import slice from '../assets/slice.webp';
 import wings from '../assets/wings.webp';
-import fury from '../assets/fury.webp';
-import rush from '../assets/rush.webp';
 
 export function useReduced() {
   const m = useStore((s) => s.settings.motion), [sys, set] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -30,8 +28,6 @@ export const ICONS: Record<GameId | 'star', readonly string[]> = {
   prism: ['....##....', '....##....', '...#oo#...', '...#oo#...', '..#oooo#..', '..#oooo#..', '.#oooooo#.', '##########'],
   slice: ['......##..', '.....##...', '..#####...', '.#oooo##..', '.#oo#oo#..', '.#ooooo#..', '..#ooo#..#', '...###..##', '......##..', '....##....'],
   wings: ['...####...', '..######..', '...oooo...', '..oo##oo..', '.ooo##ooo.', '.ooo##ooo.', '..oo##oo..', '...oooo...', '....##....', '....##....'],
-  fury: ['#........#', '##......##', '##########', '#oo####oo#', '#o######o#', '##########', '.###oo###.', '..##oo##..', '...####...'],
-  rush: ['..######..', '.########.', '.#oooooo#.', '.#oooooo#.', '.########.', '.#o####o#.', '.########.', '..#....#..', '.#......#.'],
   star: ['....##....', '....##....', '...#oo#...', '####oo####', '.#oooooo#.', '..#oooo#..', '..#o##o#..', '.###..###.', '.#......#.'],
 };
 export function Icon({ id, size = 40, color, light = '#fff' }: { id: GameId | 'star'; size?: number; color?: string; light?: string }) {
@@ -64,7 +60,7 @@ export function Dialog({ onClose, label, children, wide }: { onClose: () => void
   return <dialog ref={ref} aria-label={label} style={wide ? { width: 'min(860px, 100vw - 24px)' } : undefined} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}><div className="panel">{children}<button className="icon-btn" style={{ position: 'absolute', right: 12, top: 12 }} aria-label="Close" onClick={onClose}><Glyph n="close" /></button></div></dialog>;
 }
 /** Cover art: each picture is a render of that game's own 3D world. */
-export const COVER: Record<GameId, string> = { invaders, carrom, blockverse, serpent, prism, slice, wings, fury, rush };
+export const COVER: Record<GameId, string> = { invaders, carrom, blockverse, serpent, prism, slice, wings };
 export const Preview = ({ id }: { id: GameId }) => <img className="cover" src={COVER[id]} alt="" loading="lazy" decoding="async" draggable={false} />;
 export function Confetti() {
   const ref = useRef<HTMLCanvasElement>(null), reduced = useReduced();

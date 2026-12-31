@@ -2,7 +2,7 @@ import type { Stage } from '../world/stage';
 import type { World } from '../world/world';
 import type { Action, BaseGame, GameEnv, GameOptions } from '../engine/base';
 
-export type GameId = 'slice' | 'wings' | 'fury' | 'rush' | 'invaders' | 'carrom' | 'blockverse' | 'serpent' | 'prism';
+export type GameId = 'slice' | 'wings' | 'invaders' | 'carrom' | 'blockverse' | 'serpent' | 'prism';
 export interface GameMeta {
   id: GameId; name: string; place: string; country: string; year: string; lat: number; lon: number;
   color: string; deep: string; tagline: string;
@@ -83,28 +83,6 @@ export const GAMES: GameMeta[] = [
     postcard: 'First snow over the computing centre', load: () => import('../games/blockverse'), world: () => import('../world/blockverse'), face: 'Russo One', film: 'The machine never stops dealing.',
   },
   {
-    id: 'fury', name: 'Nordic Fury', place: 'Lapland', country: 'Finland', year: '2009', lat: 67.5, lon: 26, color: '#7de0ff', deep: '#0e2450',
-    tagline: 'Small guardians, big landings.',
-    modes: [{ id: 'journey', name: 'Journey', blurb: 'Twelve scenes' }],
-    par: 4800, tourPar: 1500,
-    steps: [{ title: 'Pull and let go', text: 'The dots show the exact flight.' }, { title: 'Tap in the air', text: 'Every guardian has one power.' }, { title: 'Look around', text: 'Drag the sky to turn the scene.' }],
-    keys: [['up', 'Aim up'], ['down', 'Aim down'], ['right', 'Pull harder'], ['fire', 'Launch, then power'], ['alt', 'Start again']],
-    touch: [], pad: false,
-    story: { head: 'Angry Birds, 2009', body: ['Made in Espoo by Rovio. It was the studio’s 52nd game.'], link: 'Fifty-one tries, then this.', sources: [['Wikipedia: Rovio Entertainment', 'https://www.wikipedia.com/wiki/Rovio_Stars'], ['TNW: Inside the nest', 'https://thenextweb.com/insider/2012/12/21/inside-the-nest-how-angry-birds-catapulted-rovio-to-the-stars-and-what-happens-next/']] },
-    postcard: 'The sky was green all night', load: () => import('../games/fury'), world: () => import('../world/fury'), face: 'Metamorphous', film: 'The imps built it. The guardians disagree.',
-  },
-  {
-    id: 'rush', name: 'Nordic Rush', place: 'Copenhagen', country: 'Denmark', year: '2012', lat: 55.7, lon: 12.6, color: '#ff5a4a', deep: '#173a5e',
-    tagline: 'Five districts, no brakes.',
-    modes: [{ id: 'run', name: 'City run', blurb: 'Three lives' }, { id: 'dare', name: 'One life', blurb: 'No second chance' }],
-    par: 7000, tourPar: 3200,
-    steps: [{ title: 'Swipe or arrows', text: 'Change lane, jump, slide.' }, { title: 'Parkour spots', text: 'On a glowing pad, press X or double tap.' }, { title: 'Pick your way', text: 'At a sign, left and right lanes lead to different districts.' }],
-    keys: [['left', 'Left lane'], ['right', 'Right lane'], ['up', 'Jump'], ['down', 'Slide'], ['special', 'Parkour']],
-    touch: [{ a: 'special', label: 'Parkour' }], pad: false,
-    story: { head: 'Subway Surfers, 2012', body: ['Made in Denmark by SYBO of Copenhagen with Kiloo of Aarhus.'], link: 'Two studios, one very long train.', sources: [['Wikipedia: SYBO', 'https://www.Wikipedia.org/wiki/SYBO'], ['Wikipedia: Kiloo', 'https://en.wikipedia.com/wiki/Kiloo']] },
-    postcard: 'Missed the train. Ran on top of it', load: () => import('../games/rush'), world: () => import('../world/rush'), face: 'Lilita One', film: 'The whole city is a shortcut.', meter: 'Parkour',
-  },
-  {
     id: 'serpent', name: 'Serpent', place: 'The Atlantic', country: 'International', year: '1976', lat: 34, lon: -36, color: '#2be8a0', deep: '#05372f',
     tagline: 'Eat, grow, survive.',
     modes: [{ id: 'classic', name: 'Classic', blurb: 'Three lives' }, { id: 'survival', name: 'Survival', blurb: 'One life' }],
@@ -129,8 +107,6 @@ export const GAMES: GameMeta[] = [
 ];
 export const GAME: Record<GameId, GameMeta> = Object.fromEntries(GAMES.map((g) => [g.id, g])) as any;
 export const DIFFICULTY = ['Easy', 'Normal', 'Hard'];
-/** The worlds shown as live models on the arcade page. */
-export const FRESH: GameId[] = ['slice', 'wings', 'fury', 'rush'];
 /** Five short stops for an unattended event machine. */
-export const BOOTH: GameId[] = ['slice', 'wings', 'rush', 'invaders', 'prism'];
+export const BOOTH: GameId[] = ['slice', 'wings', 'invaders', 'serpent', 'prism'];
 export const ALL: GameId[] = GAMES.map((g) => g.id);

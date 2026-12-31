@@ -28,10 +28,6 @@ export abstract class World {
   abstract view: [number, number, number];
   abstract menu: { pos: [number, number, number]; look: [number, number, number] };
   abstract intro: { pos: [number, number, number]; look: [number, number, number] };
-  /** A camera that follows the action. When set, it replaces the fixed play shot. */
-  protected chase: ((g: any, pos: THREE.Vector3, look: THREE.Vector3, dt: number) => void) | null = null;
-  /** Temporary look-around during play, in radians. Eases back to zero. */
-  peek = 0; peeking = false;
   bloom = 0.6; exposure = 1; margin = { x: 0.02, top: 0.03, bottom: 0.03 };
   /** Pixels the scene moves right and up to clear a menu panel. */
   lift = 0;
@@ -104,7 +100,6 @@ export abstract class World {
   frame(g: any, dt: number) {
     this.t += dt; if (this.stage.fit()) this.reframe();
     if (this.k < 1) this.k = Math.min(1, this.k + dt / this.dur);
-    if (g && this.chase) this.chase(g, this.playPos, this.playLook, dt);
     const p = this.v, l = new THREE.Vector3(); this.goal(this.shot, p, l); const e = this.k < 0.5 ? 4 * this.k ** 3 : 1 - Math.pow(-2 * this.k + 2, 3) / 2;
     if (this.k < 1) { p.lerpVectors(this.from, p.clone(), e); l.lerpVectors(this.fromLook, l.clone(), e); } this.camera.position.copy(p); this.look.copy(l);
     this.shake = this.reduced ? 0 : g?.shake ?? 0; if (this.shake > 0) { const s = this.shake * 0.012; this.camera.position.x += (Math.random() - 0.5) * s; this.camera.position.y += (Math.random() - 0.5) * s; }

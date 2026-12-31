@@ -6,7 +6,7 @@ export const H = 720;
 
 export type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'alt' | 'special';
 export type PointerKind = 'down' | 'move' | 'up';
-export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen character, blade, level and so on. */ picks?: Record<string, string> }
+export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen bird, blade and so on. */ picks?: Record<string, string> }
 export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number }
 
 interface Floater { x: number; y: number; text: string; life: number; color: string; size: number }
@@ -18,14 +18,10 @@ interface Floater { x: number; y: number; text: string; life: number; color: str
 export abstract class BaseGame {
   /** Playfield size in game pixels. */
   w: number = W; h: number = H;
-  /** Pointer positions arrive in screen pixels instead of playfield pixels. */
-  raw = false;
   /** 0 to 1 meter for the HUD, or null. */
   get meter(): number | null { return null; }
   /** Lets a game widen or narrow its action to the shape of the screen. */
   fitView(_aspect: number): void {}
-  /** false hands a drag to the camera instead of the game. */
-  grabs(_x: number, _y: number): boolean { return true; }
   score = 0; combo = 0; maxCombo = 0; level = 1; lives = 3;
   over = false; won = false; elapsed = 0;
   /** Set for games where "lives" has no meaning. */

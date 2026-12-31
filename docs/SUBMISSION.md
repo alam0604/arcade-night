@@ -23,7 +23,7 @@ Deadline: 12 January 2027, 11:00 Pacific. That is 13 January, 00:30 in India.
 
 ## Text description (draft)
 
-ARCADIA turns any laptop into a self-running event machine. A visitor walks up, enters three initials and plays five short games from five places: Queensland, Hội An, Copenhagen, Tokyo and California. Under five minutes later they have one score out of 5,000 and a place on the booth's board. Then the machine resets itself for the next person.
+ARCADIA turns any laptop into a self-running event machine. A visitor walks up, enters three initials and plays five short games from five places: Queensland, Hội An, Tokyo, the Atlantic and California. Under five minutes later they have one score out of 5,000 and a place on the booth's board. Then the machine resets itself for the next person.
 
 Outside the booth it is a full arcade, with longer modes, challenges, badges and a passport that tells the true story behind each game.
 
@@ -35,7 +35,7 @@ JetBrains tools used: _fill in what you used and what each one did._
 
 **Approach.** Five games that most visitors already half know, capped at 45 seconds each. Every score is converted to the same 1,000-point scale, where par is 500 and gains shrink above it, so a visitor who is good at one thing cannot win on that alone. The machine runs without staff: attract loop, initials, play, result, and a reset after 25 idle seconds on the result or 45 anywhere else.
 
-**Evidence that it works.** Bots play complete games in the test suite, and clear all twelve Nordic Fury scenes. Carrom boards are checked on every step so that no coin is lost or duplicated.
+**Evidence that it works.** Bots play complete games in the test suite. Carrom boards are checked on every step so that no coin is lost or duplicated.
 
 **Not yet known.** It has not been tried with a real queue. Pars were set from bot runs and judgement.
 

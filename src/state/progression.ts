@@ -51,10 +51,6 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'onecut', name: 'Clean Cut', text: 'Slice five fruits in one swipe', icon: 'slice', test: (_, r) => S(r, 'slice', 'x_swipe') >= 5 },
   { id: 'between', name: 'Between Worlds', text: 'Slip through five walls in one Lantern Wings flight', icon: 'wings', test: (_, r) => S(r, 'wings', 'screens') >= 5 },
   { id: 'river', name: 'River of Lanterns', text: 'Find the hidden river', icon: 'wings', test: (_, r) => S(r, 'wings', 'rivers') >= 1 },
-  { id: 'north', name: 'Hall of the North', text: 'Clear all twelve Nordic Fury scenes', icon: 'fury', test: (p) => (p.totals['fury.x_level'] ?? 0) > 12 },
-  { id: 'threes', name: 'Bright Stars', text: 'Earn three stars on six scenes', icon: 'fury', test: (p) => Object.entries(p.totals).filter(([k, v]) => k.startsWith('fury.x_s') && v >= 3).length >= 6 },
-  { id: 'local', name: 'Local Guide', text: 'Run through all five districts', icon: 'rush', test: (p) => ['harbour', 'historic', 'metro', 'festival', 'winter'].every((d) => p.totals[`rush.x_d_${d}`]) },
-  { id: 'free', name: 'Free Runner', text: 'Five parkour moves in one run', icon: 'rush', test: (_, r) => S(r, 'rush', 'moves') >= 5 },
   { id: 'tour', name: 'Round Trip', text: 'Finish a world tour', icon: 'star', test: (p) => p.tours.length >= 1 },
   { id: 'tour3', name: 'Grand Tourist', text: 'Average 600 a stop on a grand tour', icon: 'star', test: (p) => p.tours.some((t) => !t.quick && t.total / (t.stops ?? 5) >= 600) },
   { id: 'cards', name: 'Pen Pal', text: 'Collect every postcard', icon: 'star', test: (p) => GAMES.every((g) => p.postcards[g.id]) },
@@ -76,14 +72,12 @@ const DAILY: Tpl[] = [
 const NEW_DAILY: Tpl[] = [
   ['slice', 'Slice {n} fruits in one run', [60, 90, 120], st('fruit')], ['slice', 'Finish {n} recipes', [2, 3], st('recipes')], ['slice', 'Slice {n} fruits in one swipe', [4, 5], st('x_swipe')],
   ['wings', 'Fly {n} metres', [250, 400], st('x_distance')], ['wings', 'Collect {n} lanterns', [25, 40], st('lanterns')], ['wings', 'Slip through {n} walls', [3, 5], st('screens')],
-  ['fury', 'Clear {n} scenes in one run', [2, 3], st('cleared')], ['fury', 'Break {n} blocks', [25, 40], st('blocks')], ['fury', 'Earn three stars on a scene', [1], st('perfect')],
-  ['rush', 'Run {n} metres', [800, 1200], st('x_distance')], ['rush', 'Pick up {n} coins', [80, 140], st('coins')], ['rush', 'Do {n} parkour moves', [2, 4], st('moves')],
 ];
 DAILY.push(...NEW_DAILY);
 const WEEKLY: Tpl[] = [
   ['invaders', 'Defeat {n} bosses in one run', [2], st('bosses')], ['blockverse', 'Clear {n} rows in one run', [60], st('lines')], ['serpent', 'Reach length {n}', [45], st('length')],
   ['carrom', 'Win a board on Hard', [1], (r) => (r.difficulty === 2 ? r.stats.wins ?? 0 : 0)], ['prism', 'Clear {n} levels in one run', [5], st('levels')],
-  ['slice', 'Finish {n} recipes in one run', [6], st('recipes')], ['wings', 'Fly {n} metres', [900], st('x_distance')], ['fury', 'Clear {n} scenes in one run', [6], st('cleared')], ['rush', 'Run {n} metres', [2500], st('x_distance')],
+  ['slice', 'Finish {n} recipes in one run', [6], st('recipes')], ['wings', 'Fly {n} metres', [900], st('x_distance')], 
 ];
 const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
 const make = (t: Tpl, id: string, rnd: () => number, xp: number): Challenge => { const goal = t[2][(rnd() * t[2].length) | 0]; return { id, game: t[0], text: t[1].replace('{n}', String(goal)), goal, xp, read: t[3] }; };

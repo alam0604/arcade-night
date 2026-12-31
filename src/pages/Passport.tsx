@@ -13,7 +13,7 @@ export function Passport({ focus }: { focus?: string }) {
   const code = p.name.toUpperCase().replace(/[^A-Z0-9]/g, '<');
   return <div className="wrap py-14"><h1 className="text-[clamp(26px,4.2vw,47px)]">Passport</h1><p className="muted mt-4 mb-9 max-w-[60ch]">{`${n} of ${GAMES.length} stamps`}</p>
     <div className="book"><div><div className="flex gap-5 items-start"><Avatar i={p.avatar} size={112} /><dl className="m-0 grid gap-2"><div><dt className="muted text-sm">Name</dt><dd className="m-0 text-xl font-semibold">{p.name}</dd></div><div><dt className="muted text-sm">Standing</dt><dd className="m-0 font-semibold">{titleOf(levelOf(p.xp).level)}, level {levelOf(p.xp).level}</dd></div></dl></div><div className="mrz absolute left-6 right-6 bottom-6" aria-hidden="true">P&lt;ARC{code}{'<'.repeat(40)}<br />{String(p.xp).padStart(9, '0')}&lt;{n}ARC{'<'.repeat(40)}</div></div>
-      <div className="stamps nine">{GAMES.map((q) => <Stamp key={q.id} id={q.id} at={p.stamps[q.id]} size={132} />)}</div></div>
+      <div className="stamps many">{GAMES.map((q) => <Stamp key={q.id} id={q.id} at={p.stamps[q.id]} size={132} />)}</div></div>
 
     <section className="mt-14" id="story" style={{ scrollMarginTop: 80 }}><h2 className="text-2xl" style={{ marginBottom: 24 }}>Origins</h2><WorldMap active={sel} done={Object.keys(p.stamps) as GameId[]} onPick={setSel} />
       <div className="tabs mt-6" role="group" aria-label="Places">{GAMES.map((q) => <button key={q.id} aria-pressed={sel === q.id} className="btn small" style={sel === q.id ? { background: q.color, color: '#12062b' } : undefined} onClick={() => setSel(q.id)}>{q.place}</button>)}</div>

@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "framer-motion": "^15.1.0",
-    "planck": "^1.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",
@@ -27,8 +26,6 @@
     "@fontsource/charm": "^6.0.2",
     "@fontsource/dela-gothic-one": "^6.0.1",
     "@fontsource/jersey-10": "^6.0.1",
-    "@fontsource/lilita-one": "^6.0.0",
-    "@fontsource/metamorphous": "^6.0.0",
     "@fontsource/monoton": "^6.0.0",
     "@fontsource/rozha-one": "^6.0.0",
     "@fontsource/russo-one": "^6.0.0",

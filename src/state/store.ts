@@ -3,7 +3,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { Action } from '../engine/base';
 import type { Ambience } from '../engine/audio';
 import { GAMES, type GameId } from '../data/games';
-import { addEntry, applyResult, grantAchievements, levelOf, newPlayer, type BoardEntry, type Outcome, type Player, type Result, type TourRecord, legPar } from './progression';
+import { ACHIEVEMENTS, addEntry, applyResult, grantAchievements, levelOf, newPlayer, type BoardEntry, type Outcome, type Player, type Result, type TourRecord, legPar } from './progression';
 
 export type KeyMap = Record<Action, string[]>;
 export const DEFAULT_KEYS: KeyMap = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], fire: ['Space', 'Enter'], alt: ['KeyC', 'ShiftLeft'], special: ['KeyX', 'KeyZ'] };
@@ -50,7 +50,9 @@ export function mergeSave(saved: any, cur: State): State {
   if (!saved || typeof saved !== 'object') return cur;
   const base = newPlayer(saved.player?.id ?? cur.player.id), p = { ...base, ...(saved.player ?? {}) };
   p.games = Object.fromEntries(GAMES.map((g) => [g.id, { ...base.games[g.id], ...(saved.player?.games?.[g.id] ?? {}) }])) as Player['games'];
-  return { ...cur, ...saved, picks: saved.picks ?? {}, player: p, board: Array.isArray(saved.board) ? saved.board : [], settings: { ...settings0, ...(saved.settings ?? {}), keys: { ...DEFAULT_KEYS, ...(saved.settings?.keys ?? {}) } } };
+  const known = (o: any) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => GAMES.some((g) => g.id === k)));
+  p.stamps = known(p.stamps); p.postcards = known(p.postcards); p.achievements = Object.fromEntries(Object.entries(p.achievements).filter(([k]) => ACHIEVEMENTS.some((a) => a.id === k)));
+  return { ...cur, ...saved, picks: saved.picks ?? {}, player: p, board: (Array.isArray(saved.board) ? saved.board : []).filter((e: BoardEntry) => e.board === 'tour' || e.board === 'booth' || GAMES.some((g) => g.id === e.board)), settings: { ...settings0, ...(saved.settings ?? {}), keys: { ...DEFAULT_KEYS, ...(saved.settings?.keys ?? {}) } } };
 }
 
 export const useStore = create<State>()(
