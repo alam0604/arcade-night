@@ -1,4 +1,4 @@
-import { BaseGame, W, H, glow, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
+import { BaseGame, W, H, glow, heat, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
 
 export const GW = 18, GH = 24, CELL = 30;
 export type Dir = 0 | 1 | 2 | 3; // up right down left
@@ -27,7 +27,7 @@ export default class Serpent extends BaseGame {
 
   constructor(o: GameOptions, e: GameEnv) { super(o, e); this.lives = o.mode === 'survival' ? 1 : 3; this.reset(); this.spawn('orb'); if (o.mode === 'survival') { this.addJelly(); this.addJelly(); } }
   get walls() { return ARENAS[this.arena]; }
-  get speed() { const s = [6, 7.5, 9.5][this.opt.difficulty] + Math.min(7, this.level * 0.55); return s * (this.held.has('fire') && this.energy > 0.02 ? 1.7 : 1) * (this.slow > 0 ? 0.6 : 1); }
+  get speed() { const s = this.opt.mode === 'endless' ? Math.min(15, 5.6 + heat(this.elapsed) * 2.9) : [6, 7.5, 9.5][this.opt.difficulty] + Math.min(7, this.level * 0.55); return s * (this.held.has('fire') && this.energy > 0.02 ? 1.7 : 1) * (this.slow > 0 ? 0.6 : 1); }
   reset() { this.dir = 0; this.turns = []; this.body = Array.from({ length: 5 }, (_, i) => ({ x: 9, y: 18 + i > 23 ? 23 : 18 + i })); this.prev = this.body.map((p) => ({ ...p })); this.grow = 0; this.t = 0; }
   blocked(p: Pt) { return p.x < 0 || p.y < 0 || p.x >= GW || p.y >= GH || this.walls.walls(p.x, p.y); }
   private free(): Pt { for (let k = 0; k < 400; k++) { const p = { x: (this.env.rng() * GW) | 0, y: (this.env.rng() * GH) | 0 }; if (!this.blocked(p) && !this.body.some((b) => b.x === p.x && b.y === p.y) && !this.items.some((b) => b.x === p.x && b.y === p.y) && !this.jellies.some((b) => b.x === p.x && b.y === p.y)) return p; } return { x: 0, y: 0 }; }
@@ -51,12 +51,14 @@ export default class Serpent extends BaseGame {
     this.items.splice(this.items.indexOf(it), 1); this.parts.burst(x, y, 16, c, 200, 0.6, 5);
     if (it.kind === 'orb' || it.kind === 'gold') {
       this.bumpCombo(); this.comboT = 4; const m = comboBonus(this.combo), pts = (it.kind === 'gold' ? 50 : 10) * m * (this.held.has('fire') ? 2 : 1);
-      this.score += pts; this.grow += it.kind === 'gold' ? 2 : 1; this.count('orbs'); if (it.kind === 'gold') this.count('gold'); this.energy = Math.min(1, this.energy + 0.25);
+      this.score += pts; if (this.opt.mode !== 'endless' || this.body.length < 110) this.grow += it.kind === 'gold' ? 2 : 1; this.count('orbs'); if (it.kind === 'gold') this.count('gold'); this.energy = Math.min(1, this.energy + 0.25);
       this.float(x, y, m > 1 ? `+${pts}  x${m}` : `+${pts}`, c); this.env.sfx(it.kind === 'gold' ? 'coin' : 'eat');
       if (it.kind === 'orb') { this.spawn('orb'); this.eaten++; if (this.eaten % 7 === 0) this.levelUp(); }
     } else { this.env.sfx('power'); this.count('powers'); this.score += 20; this[it.kind] = 6; this.float(x, y, { ghost: 'Ghost: pass through', slow: 'Slow time', magnet: 'Orb magnet' }[it.kind], c); }
   }
   private levelUp() {
+    // One meadow, never a new arena: only the pace and the hedgehogs grow, without a word about it.
+    if (this.opt.mode === 'endless') { this.level++; return; }
     this.level++; this.score += 50 * this.level; this.env.sfx('clear');
     if (this.level % 3 === 1 && this.opt.mode !== 'survival') {
       this.arena = (this.arena + 1) % ARENAS.length; const len = this.body.length; this.jellies = []; this.reset(); this.grow = Math.max(0, len - 5); this.inv = 1.8; this.items = []; this.spawn('orb'); this.say(this.walls.name, this.walls.edge ? 'Mind the fence' : 'Edges wrap around'); this.count('arenas');
@@ -87,8 +89,9 @@ export default class Serpent extends BaseGame {
     const h = this.body[0];
     if (this.magnet > 0) for (const i of [...this.items]) if (Math.abs(i.x - h.x) + Math.abs(i.y - h.y) <= 3) this.eat(i);
     if (this.opt.mode === 'survival') { this.stats.survived = Math.floor(this.elapsed); this.score += dt * 6; if ((this.jellyT -= dt) <= 0) { this.jellyT = 9; if (this.jellies.length < 14) this.addJelly(); } }
+    const hot = this.opt.mode === 'endless' ? heat(this.elapsed) : 0; if (hot && this.jellies.length < Math.min(14, Math.floor(hot * 4.5))) this.addJelly();
     for (const j of this.jellies) {
-      j.t += dt * (1.1 + this.level * 0.06);
+      j.t += dt * (this.opt.mode === 'endless' ? 0.9 + hot * 0.8 : 1.1 + this.level * 0.06);
       if (j.t >= 1) { j.t = 0; j.px = j.x; j.py = j.y; for (let k = 0; k < 4; k++) { const n = { x: j.x + DX[j.d], y: j.y + DY[j.d] }; if (!this.blocked(n)) { j.x = n.x; j.y = n.y; break; } j.d = ((this.env.rng() * 4) | 0) as Dir; } if (this.env.rng() < 0.2) j.d = ((this.env.rng() * 4) | 0) as Dir; }
       if (this.ghost <= 0 && this.body.some((b, i) => i < 1 && b.x === j.x && b.y === j.y)) { this.die(); if (this.over) return; }
     }

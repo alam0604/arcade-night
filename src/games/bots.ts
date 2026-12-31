@@ -33,7 +33,7 @@ export const BOTS: Record<string, (g: any) => void> = {
     let pick: Dir | null = q.length ? seen.get(key(q[0]))! : null; for (let i = 0; i < q.length && i < GW * GH; i++) { const p = q[i]; if (p.x === food.x && p.y === food.y) { pick = seen.get(key(p))!; break; } for (const d of [0, 1, 2, 3] as Dir[]) { const n = step(p, d); if (!bad(n) && !seen.has(key(n))) { seen.set(key(n), seen.get(key(p))!); q.push(n); } } }
     if (pick !== null) g.steer(pick);
   },
-  carrom(g) { if (g.phase !== 'place') return; const p = planShot(g.discs, g.match, g.env.rng, 0.03); g.striker.x = p.x; g.angle = p.angle; if (!g.strike(p.power)) { for (let x = 110; x <= 430; x += 8) { g.striker.x = x; if (g.placeOk) break; } g.strike(0.7); } },
+  carrom(g) { if (g.phase !== 'place') return; const p = planShot(g.discs, g.match, g.env.rng, 0.03, g.endless); g.striker.x = p.x; g.angle = p.angle; if (!g.strike(p.power)) { for (let x = 110; x <= 430; x += 8) { g.striker.x = x; if (g.placeOk) break; } g.strike(0.7); } },
   slice(g) {
     const bad = (k: string) => k === 'curse' || k === 'hole', stones = g.fruit.filter((f: any) => f.on && f.wait <= 0 && bad(f.kind)); let t: any = null; for (const f of g.fruit) if (f.on && f.wait <= 0 && !bad(f.kind) && f.y < 640 && f.vy > -260 && (!t || f.y > t.y)) t = f;
     if (!t) { if (g.cutting) g.pointer('up', g.cx, g.cy); return; } const a = g.env.rng() * 6.28, x0 = t.x - Math.cos(a) * 80, y0 = t.y - Math.sin(a) * 80, x1 = t.x + Math.cos(a) * 60, y1 = t.y + Math.sin(a) * 60; if (stones.some((s: any) => segDist(s.x, s.y, x0, y0, x1, y1) < 52)) return; if (g.env.rng() < 0.45) return; g.pointer('down', x0, y0); g.pointer('move', x1, y1); g.pointer('up', x1, y1);

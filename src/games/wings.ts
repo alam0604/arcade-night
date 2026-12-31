@@ -1,4 +1,4 @@
-import { BaseGame, mulberry, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
+import { BaseGame, heat, mulberry, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
 import { clamp } from '../engine/collision';
 
 export type Form = 'crane' | 'dart' | 'butterfly';
@@ -55,7 +55,7 @@ export default class PaperWings extends BaseGame {
   /** The course depends only on the seed and the difficulty, never on how it is flown. */
   constructor(o: GameOptions, e: GameEnv) { super(o, e); this.r = o.seed === undefined ? e.rng : mulberry(o.seed); this.lives = [4, 3, 1][o.difficulty]; this.fill(); }
   static pace(difficulty: number, dist: number) { return [168, 196, 230][difficulty] + Math.min(110, dist / 95); }
-  get speed() { return PaperWings.pace(this.opt.difficulty, this.dist); }
+  get speed() { return this.opt.mode === 'endless' ? Math.min(340, 158 + heat(this.elapsed) * 76) : PaperWings.pace(this.opt.difficulty, this.dist); }
   landAt(x: number) { for (let i = this.marks.length - 1; i >= 0; i--) if (this.marks[i].x <= x) return this.marks[i].land; return 0; }
   get land() { return this.landAt(this.dist + BIRD_X) % 4; }
   get radius() { return FORMS[this.form].r; }
@@ -77,8 +77,8 @@ export default class PaperWings extends BaseGame {
     const r = this.r, hard = this.opt.difficulty;
     while (this.nextX < this.dist + 1700) {
       const x = this.nextX, i = this.made++, lvl = Math.min(1, i / 60), L = landOf(i), K = KINDS[L % 4]; if (L > this.marks[this.marks.length - 1].land) this.marks.push({ x: x - 190, land: L });
-      const slot = i % 9 === 5, glide = i % 11 === 8, kind = slot ? SLOTTED[L % 4] : K[(r() * K.length) | 0], size = [212, 188, 168][hard] - lvl * 34; let spacing = 320 + r() * 50 - lvl * 16;
-      const amp = slot ? 0 : kind === 'fan' ? 26 : kind === 'float' ? 16 : i > 24 && r() < 0.2 ? 18 : 0, reach = Math.min(150, ((spacing - 95) / 345) * 225), lo = 58 + size / 2 + amp, hi = GROUND - 44 - size / 2 - amp, roll = r(); let gap = clamp(this.lastGap + (roll - 0.5) * 2 * reach, lo, hi), slotY = 0;
+      const slot = i % 9 === 5, glide = i % 11 === 8, kind = slot ? SLOTTED[L % 4] : K[(r() * K.length) | 0], endless = this.opt.mode === 'endless', size = endless ? Math.max(134, 214 - i * 0.62) : [212, 188, 168][hard] - lvl * 34; let spacing = 320 + r() * 50 - lvl * 16;
+      const amp = slot ? 0 : kind === 'fan' ? 26 : kind === 'float' ? 16 : i > 24 && r() < (endless ? Math.min(0.6, 0.1 + i / 300) : 0.2) ? 18 : 0, reach = Math.min(150, ((spacing - 95) / 345) * 225), lo = 58 + size / 2 + amp, hi = GROUND - 44 - size / 2 - amp, roll = r(); let gap = clamp(this.lastGap + (roll - 0.5) * 2 * reach, lo, hi), slotY = 0;
       if (slot) { const up = gap > 262; gap = clamp(gap, up ? 262 : lo, up ? hi : 262); slotY = up ? gap - size / 2 - 62 : gap + size / 2 + 62; }
       for (const g of this.gates) if (!g.on) { g.on = true; g.x = x; g.w = WIDTH[kind]; g.gap = gap; g.size = size; g.kind = kind; g.amp = amp; g.ph = r() * 6; g.slotY = slotY; g.slotH = slot ? SLOT : 0; g.land = L % 4; g.passed = false; g.id = i + 1; break; }
       if (slot) this.pick(x, slotY, 'star'); this.lastGap = gap; const m = x + spacing / 2 + 10, a = r(), b = r(), c = r();
@@ -121,7 +121,7 @@ export default class PaperWings extends BaseGame {
       if (!p.on) continue; if (p.x < this.dist - 80) { p.on = false; continue; } const dx = p.x - bx, dy = p.y - this.y; if (dx * dx + dy * dy > (p.kind === 'star' ? 1500 : 1250)) continue; p.on = false; this.joyT = 0;
       if (p.kind === 'frag') { this.score += 2; this.frags++; this.count('frags'); this.energy = Math.min(1, this.energy + 0.012); this.env.sfx('pickup'); } else { this.score += 25; this.stars++; this.count('stars'); this.energy = Math.min(1, this.energy + 0.35); this.env.sfx('chime'); this.float(BIRD_X + 30, this.y - 34, '+25', '#ffe9a8', 24); this.parts.burst(BIRD_X, this.y, 12, '#f2c65a', 240, 0.8, 5); }
     }
-    this.fill(); const n = this.landAt(bx); if (n + 1 > this.level) { this.level = n + 1; this.say(LANDS[n % 4], '', 2.4); this.env.sfx('unfold'); this.score += 50; }
+    this.fill(); const n = this.landAt(bx); if (n + 1 > this.level) { this.level = n + 1; if (this.opt.mode !== 'endless') { this.say(LANDS[n % 4], '', 2.4); this.env.sfx('unfold'); this.score += 50; } }
     this.stats.x_distance = Math.floor(this.dist / 30); this.stats.x_land = this.stats.x_paper = this.level; this.note = `${this.form}, ${LANDS[this.land]}`;
   }
   private pass(g: Gate) {

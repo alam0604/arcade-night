@@ -1,5 +1,6 @@
 /** Pure progression rules. No storage, no clock, no React: everything here is unit-tested. */
 import { GAME, GAMES, type GameId } from '../data/games';
+import { ENDLESS } from '../data/edition';
 import { allOpen } from '../data/picks';
 import { mulberry } from '../engine/base';
 
@@ -65,6 +66,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'daily', name: 'Regular', text: 'Complete five challenges', icon: 'star', test: (p) => Object.keys(p.challenges).length >= 5 },
   { id: 'master', name: 'Arcade Master', text: 'Earn every other achievement', icon: 'star', test: (p) => ACHIEVEMENTS.every((a) => a.id === 'master' || p.achievements[a.id]) },
 ];
+/** Badges about levels, boards, modes and tours do not exist on the endless site. */
+if (ENDLESS) { const gone = new Set(['royal', 'glass', 'survive', 'borrowed', 'tour', 'tour3']); for (let i = ACHIEVEMENTS.length; i--;) if (gone.has(ACHIEVEMENTS[i].id)) ACHIEVEMENTS.splice(i, 1); const say = (id: string, name: string, text: string) => Object.assign(ACHIEVEMENTS.find((a) => a.id === id)!, { name, text }); say('queen', 'Queen Down', 'Pocket the queen'); say('moonlit', 'Moonlight Traveller', 'Pass 60 obstacles in one flight'); }
 export const plays = (p: Player) => GAMES.reduce((n, g) => n + p.games[g.id].plays, 0);
 
 export interface Challenge { id: string; game: GameId; text: string; goal: number; xp: number; read: (r: Result) => number }
@@ -87,6 +90,7 @@ const WEEKLY: Tpl[] = [
   ['carrom', 'Win a board on Hard', [1], (r) => (r.difficulty === 2 ? r.stats.wins ?? 0 : 0)], ['prism', 'Clear {n} levels in one run', [5], st('levels')],
   ['slice', 'Reach {n} Awakenings in one run', [3], st('awakenings')], ['wings', 'Fly {n} metres', [900], st('x_distance')], 
 ];
+if (ENDLESS) { const drop = (l: Tpl[]) => { for (let i = l.length; i--;) if (/level|on Hard|on one board/.test(l[i][1])) l.splice(i, 1); }; drop(DAILY); drop(WEEKLY); DAILY.push(['carrom', 'Pocket {n} coins in one run', [10, 15], st('coins')]); DAILY.find((t) => t[1] === 'Cover the queen')![1] = 'Pocket the queen'; }
 export const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h; };
 const make = (t: Tpl, id: string, rnd: () => number, xp: number): Challenge => { const goal = t[2][(rnd() * t[2].length) | 0]; return { id, game: t[0], text: t[1].replace('{n}', String(goal)), goal, xp, read: t[3] }; };
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

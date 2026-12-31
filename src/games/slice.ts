@@ -1,4 +1,4 @@
-import { BaseGame, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
+import { heat, BaseGame, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
 import { clamp } from '../engine/collision';
 import type { SfxName } from '../engine/audio';
 
@@ -48,12 +48,13 @@ export default class AstralAlchemy extends BaseGame {
   /** When each element was last cut, for the reaction window. */
   private seen = Object.fromEntries(ELS.map((e) => [e, -9])) as Record<Element, number>;
   private kinds = new Set<ReactionId>(); private next = 0.8; private lastCut = 0; private swipe = 0; private sx = 0; private sy = 0; private uid = 100; private slowT = 0; private near: Fruit[] = []; private blade: SfxName; private swish = 0;
-  constructor(o: GameOptions, e: GameEnv) { super(o, e); this.showLives = o.mode === 'classic'; this.full = this.lives = [5, 3, 3][o.difficulty]; this.blade = `blade-${o.picks?.blade ?? 'amethyst'}` as SfxName; }
+  constructor(o: GameOptions, e: GameEnv) { super(o, e); this.showLives = o.mode === 'classic' || o.mode === 'endless'; this.full = this.lives = [5, 3, 3][o.difficulty]; this.blade = `blade-${o.picks?.blade ?? 'amethyst'}` as SfxName; }
   fitView(a: number) { this.span = clamp(this.h * a * 0.9, 400, 1120); }
   get chain() { return 1 + Math.min(4, Math.floor(this.combo / 12)); }
   get meter() { return this.awake > 0 ? this.awake / AWAKE : this.charge / this.need; }
   /** Each Awakening asks for more than the last, so it stays an event. */
   private get need() { return 1 + 0.6 * (this.stats.awakenings ?? 0); }
+  private get livesOn() { return this.opt.mode === 'classic' || this.opt.mode === 'endless'; }
   override get timeLeft() { return this.opt.mode === 'survival' ? Math.max(0, this.clock) : super.timeLeft; }
   /** 1 just after an element was cut, falling to 0 as its chance to react runs out. */
   lit(e: Element) { return clamp(1 - (this.elapsed - this.seen[e]) / WINDOW, 0, 1); }
@@ -65,7 +66,7 @@ export default class AstralAlchemy extends BaseGame {
   private lob(kind: Fruit['kind'], x = 600 + (this.env.rng() - 0.5) * this.span * 0.8, wait = 0, sway = 0) { const r = this.env.rng, peak = 90 + r() * 230; this.launch(kind, x, this.h + 60, ((600 - x) / (this.span / 2)) * (40 + r() * 100) + (r() - 0.5) * 50, -Math.sqrt(2 * G * (this.h + 60 - peak)), wait, sway); }
   private choose(): FruitKind { const r = this.env.rng, q = r(), sky = this.awake > 0 ? 0.72 : this.elapsed > 8 ? 0.34 : 0.12; return q < sky ? SKY[(r() * 4) | 0] : REALM[(r() * 5) | 0]; }
   private volley() {
-    const r = this.env.rng, t = this.elapsed, hard = [0.75, 1, 1.3][this.opt.difficulty], awake = this.awake > 0, n = awake ? 3 + ((r() * 2) | 0) : 1 + Math.floor(r() * Math.min(6, 1.7 + (t / 15) * hard)), S = this.span, how = r(), pair = n > 1 && r() < (awake ? 0.6 : 0.36) ? REACTIONS[(r() * REACTIONS.length) | 0] : null, L = 600 - S / 2;
+    const r = this.env.rng, t = this.elapsed, hard = this.opt.mode === 'endless' ? Math.min(2.4, 0.7 + heat(t) * 0.55) : [0.75, 1, 1.3][this.opt.difficulty], awake = this.awake > 0, n = awake ? 3 + ((r() * 2) | 0) : 1 + Math.floor(r() * Math.min(6, 1.7 + (t / 15) * hard)), S = this.span, how = r(), pair = n > 1 && r() < (awake ? 0.6 : 0.36) ? REACTIONS[(r() * REACTIONS.length) | 0] : null, L = 600 - S / 2;
     for (let i = 0; i < n; i++) {
       const k = pair && i < 2 ? pair.fruit[i] : this.choose();
       if (how < 0.24 && n > 2) this.lob(k, 600 + (i - (n - 1) / 2) * Math.min(130, S / n), i * 0.09); // a row, rising one after another
@@ -74,7 +75,7 @@ export default class AstralAlchemy extends BaseGame {
       else this.lob(k, undefined, r() * 0.35, t > 38 && r() < 0.35 ? 150 : 0); // a few weave as they climb
     }
     if (r() < (awake ? 0.45 : 0.05)) this.lob('gold', undefined, 0.2);
-    if (this.opt.mode !== 'zen' && !awake && t > 6 && r() < Math.min(0.5, 0.16 + t * 0.003) * hard) for (let i = 0, m = 1 + Math.min(2, Math.floor(t / 50)); i < m; i++) this.lob(t > 18 && r() < 0.4 ? 'hole' : 'curse', undefined, r() * 0.6);
+    if (this.opt.mode !== 'zen' && !awake && t > 6 && r() < Math.min(0.75, Math.min(0.5, 0.16 + t * 0.003) * hard)) for (let i = 0, m = 1 + Math.min(2, Math.floor(t / 50)); i < m; i++) this.lob(t > 18 && r() < 0.4 ? 'hole' : 'curse', undefined, r() * 0.6);
     this.next = awake ? 0.62 : Math.max(0.62, 1.75 - t * 0.01) / hard;
   }
 
@@ -84,7 +85,7 @@ export default class AstralAlchemy extends BaseGame {
     if (!f.on) return; f.on = false;
     if (f.kind === 'curse' || f.kind === 'hole') {
       this.combo = 0; this.shake = 18; this.env.sfx('curse'); this.count('curses'); this.mark('curse', f.kind, f.x, f.y, ang, f.r); this.parts.burst(f.x, f.y, 24, GLOW[f.kind], 420, 0.9, 9);
-      if (this.opt.mode === 'classic') { this.lives--; if (this.lives <= 0) return this.finish(false); this.float(f.x, f.y, f.kind === 'hole' ? 'Swallowed' : 'Cursed', '#ff9ab4', 28); } else if (this.opt.mode === 'survival') { this.clock -= 6; this.float(f.x, f.y, '-6 s', '#ff9ab4', 30); } else { this.score = Math.max(0, this.score - 50); this.float(f.x, f.y, '-50', '#ff9ab4', 30); } return;
+      if (this.livesOn) { this.lives--; if (this.lives <= 0) return this.finish(false); this.float(f.x, f.y, f.kind === 'hole' ? 'Swallowed' : 'Cursed', '#ff9ab4', 28); } else if (this.opt.mode === 'survival') { this.clock -= 6; this.float(f.x, f.y, '-6 s', '#ff9ab4', 30); } else { this.score = Math.max(0, this.score - 50); this.float(f.x, f.y, '-50', '#ff9ab4', 30); } return;
     }
     const k = f.kind, now = this.elapsed, nx = Math.cos(ang + Math.PI / 2), ny = Math.sin(ang + Math.PI / 2);
     let made = 0; for (const h of this.halves) if (!h.on) { const side = made ? -1 : 1, push = k === 'moon' || k === 'melon' ? 90 : 130; h.on = true; h.kind = k; h.x = f.x; h.y = f.y; h.vx = f.vx * 0.45 + nx * side * push; h.vy = Math.min(f.vy, 40) * 0.45 + ny * side * push * 0.8 - 70; h.ang = ang; h.side = side as 1 | -1; h.t = 0; h.spin = side * (0.5 + this.env.rng() * 0.9); h.r = f.r; if (++made === 2) break; }
@@ -101,7 +102,7 @@ export default class AstralAlchemy extends BaseGame {
     else if (id === 'storm') { let ax = x, ay = y; const b = this.bolts.reduce((a, q) => (q.t < a.t ? q : a)); b.t = 0.4; b.n = 1; b.pts[0] = x; b.pts[1] = y; for (const f of [...this.edible(x, y, 900, 6)]) { b.pts[b.n * 2] = f.x; b.pts[b.n * 2 + 1] = f.y; b.n++; this.cut(f, Math.atan2(f.y - ay, f.x - ax) + 1, true); ax = f.x; ay = f.y; } }
     else if (id === 'frozen') this.freeze = 3.5;
     else if (id === 'transmute') { let n = 0; for (const f of this.fruit) if (f.on && f.kind !== 'gold' && n < 7) { if (f.wait <= 0) this.mark('transmute', 'gold', f.x, f.y); f.kind = 'gold'; f.r = RADIUS.gold; n++; } }
-    else if (this.opt.mode === 'classic' && this.lives < this.full) { this.lives++; this.float(x, y - 86, 'A life returns', '#b8ffd8', 24); } else if (this.opt.mode === 'survival') this.clock = Math.min(MAX_CLOCK, this.clock + 4); else this.score += 80;
+    else if (this.livesOn && this.lives < this.full) { this.lives++; this.float(x, y - 86, 'A life returns', '#b8ffd8', 24); } else if (this.opt.mode === 'survival') this.clock = Math.min(MAX_CLOCK, this.clock + 4); else this.score += 80;
   }
   private awaken() { this.awake = AWAKE; this.charge = 0; this.slowT = this.env.reduced ? 0 : 0.9; this.next = 0.9; this.count('awakenings'); this.env.sfx('awaken'); this.env.lift?.(true); this.mark('awake', 'gold', 600, 360); this.say('Astral Awakening', '', 2.2); for (const f of this.fruit) if (f.on && (f.kind === 'curse' || f.kind === 'hole')) { f.kind = 'gold'; f.r = RADIUS.gold; } }
   private closeSwipe() { const n = this.swipe, b = swipeBonus(n) * (this.awake > 0 ? 2 : 1); if (b) { this.score += b; if (this.awake <= 0) this.charge += 0.01 * n; this.float(this.sx, this.sy - 30, `${n} in one cut +${b}`, '#fff', 28); this.env.sfx('clear'); if (n >= 4 && !this.env.reduced) this.slowT = 0.42; } this.stats.x_swipe = Math.max(this.stats.x_swipe ?? 0, n); this.swipe = 0; }
@@ -125,7 +126,7 @@ export default class AstralAlchemy extends BaseGame {
     for (const h of this.fruit) if (h.on && h.kind === 'hole' && h.wait <= 0) for (const f of this.fruit) if (f.on && f !== h && f.wait <= 0) { const dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy); if (d < 240 && d > 30) { const a = (380 * (1 - d / 240) * dt) / d; f.vx += dx * a; f.vy += dy * a; } }
     for (const f of this.fruit) {
       if (!f.on) continue; if (f.wait > 0) { f.wait -= dt; continue; } f.age += dt; f.vy += G * dt; f.x += (f.vx + (f.sway ? Math.cos(f.age * 5) * f.sway : 0)) * dt; f.y += f.vy * dt; f.rot += f.spin * dt; if (f.x < m && f.vx < 0) f.vx *= -0.6; if (f.x > this.w - m && f.vx > 0) f.vx *= -0.6;
-      if (f.y > this.h + 90 && f.vy > 0) { f.on = false; if (f.kind === 'curse' || f.kind === 'hole' || f.kind === 'gold' || this.awake > 0) continue; this.combo = 0; if (this.opt.mode === 'classic') { this.lives--; this.env.sfx('miss'); this.float(clamp(f.x, m + 40, this.w - m - 40), this.h - 40, 'Missed', '#ffc0d0', 24); if (this.lives <= 0) return this.finish(false); } }
+      if (f.y > this.h + 90 && f.vy > 0) { f.on = false; if (f.kind === 'curse' || f.kind === 'hole' || f.kind === 'gold' || this.awake > 0) continue; this.combo = 0; if (this.livesOn) { this.lives--; this.env.sfx('miss'); this.float(clamp(f.x, m + 40, this.w - m - 40), this.h - 40, 'Missed', '#ffc0d0', 24); if (this.lives <= 0) return this.finish(false); } }
     }
     for (const h of this.halves) if (h.on) { h.t += dt; h.vy += G * (h.kind === 'moon' ? 0.5 : 0.92) * dt; h.x += h.vx * dt; h.y += h.vy * dt; if (h.y > this.h + 150) h.on = false; }
     this.level = 1 + Math.floor(this.elapsed / 20); this.note = this.awake > 0 ? 'Astral Awakening' : `x${this.chain}`;

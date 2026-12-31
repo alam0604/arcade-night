@@ -1,3 +1,4 @@
+import { ENDLESS } from './edition';
 import type { Stage } from '../world/stage';
 import type { World } from '../world/world';
 import type { Action, BaseGame, GameEnv, GameOptions } from '../engine/base';
@@ -105,6 +106,13 @@ export const GAMES: GameMeta[] = [
     postcard: 'Coast road, sun going down in stripes', load: () => import('../games/prism'), world: () => import('../world/prism'), face: 'Monoton', film: 'Last light on the coast road.',
   },
 ];
+/** The endless site: one mode each, and words that fit it. */
+export function makeEndless(list: GameMeta[]) {
+  const par: Record<GameId, number> = { invaders: 20000, wings: 2500, slice: 20000, carrom: 1500, blockverse: 20000, serpent: 4000, prism: 15000 };
+  const tip: Partial<Record<GameId, [number, { title: string; text: string }]>> = { carrom: [2, { title: 'Do not miss', text: 'Any coin counts. A miss costs a life.' }], prism: [2, { title: 'Hold the wall back', text: 'It never stops coming down.' }] };
+  for (const g of list) { g.modes = [{ id: 'endless', name: 'Endless', blurb: 'One run, always harder' }]; g.par = par[g.id]; const t = tip[g.id]; if (t) g.steps[t[0]] = t[1]; if (g.id === 'carrom') { g.tagline = 'One board, no end.'; g.film = 'One lamp, one board, no last coin.'; } if (g.id === 'prism') g.tagline = 'Hold the wall back.'; }
+}
+if (ENDLESS) makeEndless(GAMES);
 export const GAME: Record<GameId, GameMeta> = Object.fromEntries(GAMES.map((g) => [g.id, g])) as any;
 export const DIFFICULTY = ['Easy', 'Normal', 'Hard'];
 /** Five short stops for an unattended event machine. */

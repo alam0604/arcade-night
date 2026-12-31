@@ -6,7 +6,8 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev:endless": "VITE_ENDLESS=1 vite",
+    "build": "tsc --noEmit && vite build && VITE_ENDLESS=1 vite build --outDir dist/endless",
     "build:single": "SINGLE=1 vite build --outDir dist-single",
     "preview": "vite preview",
     "test": "vitest run"

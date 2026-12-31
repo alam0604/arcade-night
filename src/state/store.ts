@@ -1,3 +1,4 @@
+import { ENDLESS } from '../data/edition';
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import type { Action } from '../engine/base';
@@ -81,7 +82,7 @@ export const useStore = create<State>()(
       reset: () => set({ player: newPlayer(uid()), board: [], theme: 'midnight', secret: false, onboarded: false, tutorials: {}, picks: {} }),
     }),
     {
-      name: 'arcadia', version: 1, storage: createJSONStorage(() => safeStorage),
+      name: ENDLESS ? 'arcadia-endless' : 'arcadia', version: 1, storage: createJSONStorage(() => safeStorage),
       partialize: ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty, picks }) => ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty, picks }),
       merge: (s, c) => mergeSave(s, c as State),
     },
@@ -90,7 +91,7 @@ export const useStore = create<State>()(
 /** Two games name new badges on their own result, so no pop-up repeats them there. */
 function announce(o: Outcome, shown = false) {
   const t = useStore.getState().toast;
-  if (o.levelUp) t({ kind: 'level', title: `Level ${o.levelUp}`, text: 'You levelled up', icon: 'star' });
+  if (o.levelUp && !ENDLESS) t({ kind: 'level', title: `Level ${o.levelUp}`, text: 'You levelled up', icon: 'star' });
   if (o.postcard) t({ kind: 'postcard', title: 'New postcard', text: 'It is waiting in your passport' });
   o.challenges.forEach((c) => t({ kind: 'challenge', title: 'Challenge complete', text: `${c.text}. +${c.xp} XP`, icon: c.game }));
   if (!shown) o.achievements.forEach((a) => t({ kind: 'badge', title: a.name, text: a.text, icon: a.icon }));

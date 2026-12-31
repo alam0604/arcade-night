@@ -1,4 +1,4 @@
-import { BaseGame, W, H, glow, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
+import { BaseGame, W, H, glow, heat, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
 
 export const COLS = 10, ROWS = 20;
 export type Piece = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -58,8 +58,11 @@ export default class Blockverse extends BaseGame {
   private start = 1; private sprites: HTMLCanvasElement[] = [];
   private touch: { x: number; y: number; sx: number; sy: number; t: number; moved: boolean } | null = null;
 
+  /** Endless play has no steps: the speed climbs smoothly with time, or sooner for whoever clears rows faster. */
+  readonly endless = this.opt.mode === 'endless';
+  get pace() { return this.endless ? Math.min(20, 1 + Math.max(heat(this.elapsed) * 4, this.lines / 12)) : this.level; }
   constructor(o: GameOptions, e: GameEnv) {
-    super(o, e); this.showLives = false; this.level = this.start = [1, 3, 6][o.difficulty];
+    super(o, e); this.showLives = false; this.level = this.start = this.endless ? 1 : [1, 3, 6][o.difficulty];
     while (this.queue.length < 5) this.queue.push(this.draw()); this.spawn();
   }
   private draw(): Piece {
@@ -90,7 +93,7 @@ export default class Blockverse extends BaseGame {
       if (rows.length === 4) { this.say('Four at once', '', 1); this.env.sfx('big'); if (!this.env.reduced) this.shake = 12; } else this.env.sfx('clear');
       for (const y of rows) for (let x = 0; x < COLS; x++) this.parts.burst(BX + (x + 0.5) * CS, BY + (y + 0.5) * CS, 3, COLORS[this.grid[y * COLS + x]], 240, 0.7, 7, 300);
       this.clearing = rows; this.clearT = 0.26;
-      const lv = this.start + Math.floor(this.lines / 8); if (lv > this.level) { this.level = lv; this.env.sfx('power'); }
+      const lv = this.endless ? Math.floor(this.pace) : this.start + Math.floor(this.lines / 8); if (lv > this.level) { this.level = lv; if (!this.endless) this.env.sfx('power'); }
     } else { this.combo = 0; this.spawn(); }
   }
   protected onAction(a: Action, d: boolean) {
@@ -116,7 +119,7 @@ export default class Blockverse extends BaseGame {
     const d = (this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0);
     if (d) { this.das -= dt; while (this.das <= 0) { this.das += 0.035; if (!this.move(d)) { this.das = 0.035; break; } } }
     const soft = this.held.has('down');
-    this.fall += dt / (soft ? Math.min(0.04, gravity(this.level)) : gravity(this.level));
+    this.fall += dt / (soft ? Math.min(0.04, gravity(this.pace)) : gravity(this.pace));
     while (this.fall >= 1) { this.fall -= 1; if (fits(this.grid, this.p, this.rot, this.x, this.y + 1)) { this.y++; if (soft) this.score++; this.lockT = 0; } else { this.fall = 0; break; } }
     if (!fits(this.grid, this.p, this.rot, this.x, this.y + 1)) { this.lockT += dt; if (this.lockT > 0.5) this.lock(); }
     this.note = `${this.lines} lines`;

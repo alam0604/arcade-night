@@ -1,4 +1,4 @@
-import { BaseGame, W, H, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
+import { BaseGame, W, H, heat, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
 import { clamp, collideDiscs, type Body } from '../engine/collision';
 import { newMatch, resolveStrike, type MatchState, type Pocketed } from './carromRules';
 
@@ -41,8 +41,8 @@ const clear = (ds: Disc[], x0: number, y0: number, x1: number, y1: number, r: nu
   return ds.every((d) => { if (!d.on || skip.includes(d)) return true; const t = clamp(((d.x - x0) * dx + (d.y - y0) * dy) / l2, 0, 1); return Math.hypot(d.x - x0 - dx * t, d.y - y0 - dy * t) > r + d.r - 0.5; });
 };
 /** Ghost-coin aiming: for each target and pocket, where must the striker arrive, and is the way clear? */
-export function planShot(ds: Disc[], s: MatchState, rng: () => number, error: number) {
-  const me = s.turn, y = BASE_Y[me], want: Pocketed[] = [me === 0 ? 'W' : 'B']; if (s.queen === 'board' && s.left[me] < 9) want.push('Q');
+export function planShot(ds: Disc[], s: MatchState, rng: () => number, error: number, any = false) {
+  const me = s.turn, y = BASE_Y[me], want: Pocketed[] = [me === 0 ? 'W' : 'B']; if (any) want.push('B', 'Q'); else if (s.queen === 'board' && s.left[me] < 9) want.push('Q');
   let best = { v: -1, x: W / 2, a: me === 0 ? -Math.PI / 2 : Math.PI / 2, p: 0.75 };
   for (let x = LINE_L; x <= LINE_R; x += 20) {
     if (!ds.every((d) => !d.on || Math.hypot(d.x - x, d.y - y) > d.r + STRIKER_R + 1)) continue;
@@ -70,9 +70,15 @@ export default class RoyalStrike extends BaseGame {
   private drag: 'slide' | 'aim' | null = null; charging = false; private chargeT = 0; private bg: HTMLCanvasElement | null = null;
   sinks: { x: number; y: number; k: Pocketed; t: number; p: number }[] = [];
   readonly two: boolean;
-  constructor(o: GameOptions, e: GameEnv) { super(o, e); this.showLives = false; this.two = o.mode === 'two'; this.setNote(); }
+  /** One board that never empties: pocket any coin, and a miss costs a life. */
+  readonly endless = this.opt.mode === 'endless'; private clock = 99;
+  /** Seconds to take a strike. Free at first, then less and less. */
+  private get limit() { return this.elapsed < 45 ? 99 : Math.max(3.2, 17 - heat(this.elapsed) * 5); }
+  /** Length of the line that shows where a coin will go. */
+  get guide() { return this.endless ? (heat(this.elapsed) > 1.6 ? 0 : heat(this.elapsed) > 0.8 ? 3 : 7) : this.opt.difficulty === 2 ? 3 : 7; }
+  constructor(o: GameOptions, e: GameEnv) { super(o, e); this.showLives = this.endless; if (this.endless) this.lives = 5; this.two = o.mode === 'two'; this.setNote(); }
   private get human() { return this.two || this.match.turn === 0; }
-  private setNote(m?: string) { const t = this.match.turn; this.note = m ?? (this.two ? `Player ${t + 1}, ${t ? 'black' : 'white'} coins` : t ? 'Opponent is aiming' : 'Your strike, white coins'); }
+  private setNote(m?: string) { const t = this.match.turn; this.note = m ?? (this.endless ? 'Any coin counts' : this.two ? `Player ${t + 1}, ${t ? 'black' : 'white'} coins` : t ? 'Opponent is aiming' : 'Your strike, white coins'); }
   get placeOk() { return this.discs.every((d) => !d.on || Math.hypot(d.x - this.striker.x, d.y - this.striker.y) > d.r + STRIKER_R + 0.5); }
   strike(power = this.power) {
     if (this.phase === 'roll' || !this.placeOk || power < 0.06) return false;
@@ -83,7 +89,16 @@ export default class RoyalStrike extends BaseGame {
     const cx = W / 2, cy = (T + B) / 2;
     for (let r = 0; r < 200; r += 7) for (let i = 0; i < 12; i++) { const x = cx + Math.cos(i * 0.52) * r, y = cy + Math.sin(i * 0.52) * r; if ([...this.discs].every((d) => !d.on || Math.hypot(d.x - x, d.y - y) > COIN_R * 2 + 0.5)) { const d = this.discs.find((q) => !q.on && q.kind === k); if (d) { Object.assign(d, { on: true, x, y, vx: 0, vy: 0 }); this.parts.burst(x, y, 12, '#ffe0a0', 90, 0.5, 4); } return; } }
   }
+  private settleEndless() {
+    const n = this.got.filter((k) => k !== 'S').length, foul = this.got.includes('S'), queen = this.got.includes('Q');
+    if (n) { this.bumpCombo(n); this.count('coins', n); let p = this.got.reduce((a, k) => a + (k === 'W' ? 50 : k === 'B' ? 30 : k === 'Q' ? 250 : 0), 0); p = Math.round(p * (1 + Math.min(16, this.combo - 1) * 0.125)); this.score += p; this.float(W / 2, 540, `+${p}`, '#ffd98a', 26); if (queen) { this.count('queens'); this.float(W / 2, 500, 'Queen', '#ff6b7d', 28); this.env.sfx('big'); } }
+    if (foul || !n) { this.lives--; this.combo = 0; if (foul) { this.count('fouls'); this.env.sfx('foul'); } else this.env.sfx('hurt'); if (this.lives <= 0) return this.finish(false); this.float(W / 2, 330, foul ? 'Striker lost' : 'Missed', '#fff3d6', 22); }
+    else if (this.lives < 5 && this.combo > heat(this.elapsed)) { this.lives++; this.float(W / 2, 330, 'Life back', '#fff3d6', 22); }
+    if (this.discs.filter((d) => d.on).length <= 7) { for (const d of this.discs) if (!d.on) this.place(d.kind); this.env.sfx('power'); }
+    const on = (k: Pocketed) => this.discs.filter((d) => d.on && d.kind === k).length; this.match = { turn: 0, left: [on('W'), on('B')], queen: on('Q') ? 'board' : 0 }; this.next(); this.clock = this.limit;
+  }
   private settle() {
+    if (this.endless) return this.settleEndless();
     const me = this.match.turn, r = resolveStrike(this.match, this.got); this.match = r.state; r.back.forEach((k) => k !== 'S' && this.place(k));
     const mul = [0.8, 1, 1.4][this.opt.difficulty];
     if (me === 0) {
@@ -119,6 +134,7 @@ export default class RoyalStrike extends BaseGame {
   protected update(dt: number) {
     for (const s of this.sinks) s.t += dt; if (this.sinks.length && this.sinks[0].t > 0.5) this.sinks.shift();
     if (this.phase === 'place') {
+      if (this.endless && this.limit < 99 && (this.clock = Math.min(this.clock, this.limit) - dt) <= 0) { if (!this.placeOk) for (let x = LINE_L; x <= LINE_R && !this.placeOk; x += 6) this.striker.x = x; this.strike(Math.max(0.55, this.power)); return; }
       const d = (this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0); if (d) this.striker.x = clamp(this.striker.x + d * 170 * dt, LINE_L, LINE_R);
       const r = (this.held.has('up') ? 1 : 0) - (this.held.has('down') ? 1 : 0); if (r) this.angle += r * 0.9 * dt;
       if (this.charging) { this.chargeT += dt; const p = (this.chargeT * 0.9) % 2; this.power = Math.max(0.07, p > 1 ? 2 - p : p); }
@@ -156,6 +172,7 @@ export default class RoyalStrike extends BaseGame {
     c.fillStyle = k === 'S' ? '#6c4bd1' : a; if (k === 'B') { c.fillRect(x - r * 0.28, y - r * 0.09, r * 0.56, r * 0.18); } else if (k === 'Q') { c.beginPath(); c.moveTo(x - r * 0.35, y + r * 0.25); c.lineTo(x - r * 0.4, y - r * 0.2); c.lineTo(x - r * 0.15, y); c.lineTo(x, y - r * 0.35); c.lineTo(x + r * 0.15, y); c.lineTo(x + r * 0.4, y - r * 0.2); c.lineTo(x + r * 0.35, y + r * 0.25); c.fill(); } else { c.beginPath(); c.arc(x, y, r * 0.25, 0, 7); c.fill(); }
   }
   protected extras(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, f: string) {
+    if (this.endless && this.phase === 'place' && this.clock < 5.95 && !this.over) { const [x, y] = P(W / 2, T - 48); c.fillStyle = this.clock < 3 ? '#ff8a7a' : '#ffe0a0'; c.font = `${Math.round(34 * k)}px ${f}`; c.fillText(String(Math.ceil(this.clock)), x, y); }
     if (this.match.queen !== 'pending') return; const [x, y] = P(W / 2, T - 48); c.fillStyle = '#ffe0a0'; c.font = `${Math.round(22 * k)}px ${f}`; c.fillText('Cover the queen', x, y);
   }
   protected paint(c: CanvasRenderingContext2D) {

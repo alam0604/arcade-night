@@ -24,6 +24,14 @@ Each game is played inside its own 3D world, built in code with Three.js:
 
 All artwork, music and code here is original. ARCADIA is not affiliated with the makers of the games it celebrates.
 
+
+## Two sites from one codebase
+
+- **ARCADIA**: https://alam0604.github.io/arcade-night/
+- **ARCADIA Endless**: https://alam0604.github.io/arcade-night/endless/
+
+The endless site has no levels, waves, modes, difficulty choice or tour. Every game is one run on one shared curve (`heat` in `src/engine/base.ts`): gentle at first, difficult at two minutes, very difficult at four and a half, and still rising after that. It keeps its own save. `npm run build` builds both, and `npm run dev:endless` runs it locally.
+
 ## Run it
 
 Node 20 or newer.

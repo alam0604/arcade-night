@@ -1,4 +1,4 @@
-import { BaseGame, W, H, glow, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
+import { BaseGame, W, H, glow, heat, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
 import { boxHit, clamp, lerp } from '../engine/collision';
 import { drawPickup, drawSprite, type SpriteName } from './sprites';
 
@@ -41,14 +41,26 @@ export default class NeonInvaders extends BaseGame {
   form: Formation = 'ranks';
   private waveT = 0; private cool = 0; inv = 0; private comboT = 0; private gap = 1.2; private fireT = 1.5; private diveT = 4;
   private target: number | null = null;
+  /** One unbroken stream: new invaders replace the fallen, and the formation bends without a pause. */
+  readonly endless = this.opt.mode === 'endless'; private feedT = 0; private bossT = 70; private form0 = 0;
   private stars = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: 0.3 + Math.random() }));
 
-  constructor(o: GameOptions, e: GameEnv) { super(o, e); this.lives = [4, 3, 2][o.difficulty]; }
-  private get hard() { return [0.75, 1, 1.35][this.opt.difficulty] * (1 + this.wave * 0.06); }
+  constructor(o: GameOptions, e: GameEnv) { super(o, e); this.lives = [4, 3, 2][o.difficulty]; if (this.endless) { this.form = 'river'; for (let i = 0; i < 9; i++) this.enlist(i); } }
+  private get hard() { if (this.endless) return Math.min(3.2, 0.5 + heat(this.elapsed) * 0.8); return [0.75, 1, 1.35][this.opt.difficulty] * (1 + this.wave * 0.06); }
 
   private shoot(pool: Shot[], x: number, y: number, vx: number, vy: number, r = 4, dmg = 1, pierce = false) {
     const s = pool.find((b) => !b.on); if (!s) return;
     s.on = true; s.x = x; s.y = y; s.vx = vx; s.vy = vy; s.r = r; s.dmg = dmg; s.pierce = pierce;
+  }
+  private enlist(i: number) { const f = FOES[i % 4]; Object.assign(this.enemies[i], { on: true, kind: f.kind, color: f.color, pts: f.pts, hp: 1 + (i % 4 === 0 && this.wave > 5 ? 1 : 0) + Math.min(3, Math.floor(this.wave / 7)), i, n: 30, x: W / 2 + (this.env.rng() - 0.5) * 420, y: -40 - this.env.rng() * 60, dive: 0, dx: 0, flash: 0 }); }
+  /** Keeps the sky filled. "wave" is only the heat here: it climbs smoothly and is never shown. */
+  private stream(dt: number, alive: number) {
+    const h = heat(this.elapsed); this.wave = Math.min(32, h * 9);
+    const turn = Math.floor(this.elapsed / 26); if (turn !== this.form0) { this.form0 = turn; this.form = (['river', 'arrow', 'wheel', 'ranks', 'pincer'] as const)[turn % 5]; this.waveT = 0; }
+    if (this.boss) return;
+    if ((this.bossT -= dt) <= 0) { this.bossT = 80; const hp = Math.round(40 + this.wave * 12); this.boss = { hp, max: hp, x: W / 2, y: -80, t: 0, phase: 0, flash: 0 }; this.say('Boss incoming', 'Aim for the eye'); this.env.sfx('big'); return; }
+    if ((this.feedT -= dt) > 0 || alive >= Math.min(30, 9 + h * 11)) return;
+    this.feedT = Math.max(0.1, 0.7 - h * 0.25); for (let i = 0; i < 30; i++) if (!this.enemies[i].on) { this.enlist(i); break; }
   }
   startWave() {
     this.wave++; this.level = this.wave; this.waveT = 0; this.diveT = 3.5; this.fireT = 1.4;
@@ -94,8 +106,8 @@ export default class NeonInvaders extends BaseGame {
     const b = this.boss; if (!b || b.y < 60) return;
     b.hp -= d; b.flash = 0.06; this.score += 5;
     if (b.hp > 0) return;
-    this.boss = null; this.count('bosses'); this.score += 1000 + this.wave * 200; this.shake = 22; this.env.sfx('boom'); this.env.sfx('big');
-    this.float(b.x, b.y, `Boss down +${1000 + this.wave * 200}`, '#ffd23d', 28);
+    this.boss = null; this.count('bosses'); const prize = 1000 + Math.round(this.wave) * 200; this.score += prize; if (this.endless && this.lives < 5) { this.lives++; this.float(this.px, this.py - 40, 'Extra life', '#ffffff', 22); } this.shake = 22; this.env.sfx('boom'); this.env.sfx('big');
+    this.float(b.x, b.y, `Boss down +${prize}`, '#ffd23d', 28);
     for (const c of ['#ff3d9a', '#3df0ff', '#ffd23d', '#fff']) this.parts.burst(b.x, b.y, 45, c, 460, 1.3, 8);
     for (const s of this.foeShots) s.on = false;
     this.drop(b.x - 40, b.y, 'W'); this.drop(b.x + 40, b.y, 'N');
@@ -136,15 +148,15 @@ export default class NeonInvaders extends BaseGame {
     }
     // Waves
     const alive = this.enemies.reduce((n, e) => n + (e.on ? 1 : 0), 0);
-    if (!alive && !this.boss) {
+    if (this.endless) this.stream(dt, alive); else if (!alive && !this.boss) {
       if ((this.gap -= dt) <= 0) { if (this.wave > 0) { this.score += 100 * this.wave; this.count('waves'); } this.startWave(); this.gap = 1.2; }
     }
     this.waveT += dt;
     this.diveT -= dt * this.hard; this.fireT -= this.boss ? 0 : dt * this.hard;
     const pick = () => { let k = (this.env.rng() * alive) | 0; return this.enemies.find((e) => e.on && k-- === 0); };
-    if (alive && this.fireT <= 0) { this.fireT = 0.65 + alive * 0.012; const e = pick(); if (e && e.y > 0 && e.y < 520) this.shoot(this.foeShots, e.x, e.y + 14, (this.px - e.x) * 0.12, 220 + this.wave * 8, 5); }
+    if (alive && !this.boss && this.fireT <= 0) { this.fireT = 0.65 + alive * 0.012; const e = pick(); if (e && e.y > 0 && e.y < 520) this.shoot(this.foeShots, e.x, e.y + 14, (this.px - e.x) * 0.12, 220 + this.wave * 8, 5); }
     if (alive && this.diveT <= 0) { this.diveT = 2.4; const e = pick(); if (e && !e.dive) { e.dive = 0.001; e.dx = this.px; } }
-    const speed = 1 + (1 - alive / 32) * 0.7; // fewer left, faster they move: the 1978 quirk, kept on purpose
+    const speed = this.endless ? 1 : 1 + (1 - alive / 32) * 0.7; // fewer left, faster they move: the 1978 quirk, kept on purpose
     for (const e of this.enemies) {
       if (!e.on) continue;
       e.flash -= dt;

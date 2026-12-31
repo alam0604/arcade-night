@@ -1,4 +1,4 @@
-import { BaseGame, W, H, glow, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
+import { BaseGame, W, H, glow, heat, type Action, type GameEnv, type GameOptions, type PointerKind } from '../engine/base';
 import { circleRect, clamp } from '../engine/collision';
 import { drawPickup } from './sprites';
 
@@ -19,6 +19,11 @@ export interface Brick { x: number; y: number; hp: number; max: number; kind: Br
 export function buildLevel(i: number): Brick[] {
   const out: Brick[] = []; LEVELS[i % LEVELS.length].rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '.') return; const kind = (ch === 's' || ch === 'b' || ch === '?' ? ch : +ch) as BrickKind, hp = kind === 's' ? Infinity : typeof kind === 'number' ? kind : 1; out.push({ x: OX + x * BW, y: OY + y * BH, hp, max: hp, kind, row: y, flash: 0 }); })); return out;
 }
+/** Rows of the endless wall: the patterns of all eight walls, one after another, without gaps or steel. */
+const BELT = LEVELS.flatMap((l) => [...l.rows].reverse()).map((r) => r.replace(/s/g, '2')).filter((r) => r.replace(/\./g, '').length > 3);
+export const beltRow = (i: number, y: number, h = 1): Brick[] => [...BELT[i % BELT.length]].flatMap((ch, x) => { if (ch === '.') return []; const kind = (ch === 'b' || ch === '?' ? ch : +ch) as BrickKind, hp = typeof kind === 'number' ? clamp(kind - 1 + Math.floor(h), 1, 3) : 1; return [{ x: OX + x * BW, y, hp, max: hp, kind, row: i, flash: 0 }]; });
+/** The endless wall takes a life when it comes down to here. */
+export const FLOOR = H - 120;
 export const paddleBounce = (offset: number, speed: number) => { const a = clamp(offset, -1, 1) * 1.08; return { vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed }; };
 export const chainMult = (combo: number) => 1 + Math.min(9, Math.floor(combo / 4));
 type Power = 'M' | 'E' | 'L' | 'S' | 'P' | '+';
@@ -33,8 +38,10 @@ export default class PrismBreaker extends BaseGame {
   bolts = Array.from({ length: 24 }, () => ({ x: 0, y: 0, on: false }));
   wide = 0; laser = 0; pierce = 0; slow = 0; boost = 0;
   private target: number | null = null; private boltT = 0; stall = 0;
-  constructor(o: GameOptions, e: GameEnv) { super(o, e); this.lives = [5, 3, 2][o.difficulty]; this.serve(); this.say(LEVELS[0].name, 'Press fire or tap to launch', 1.6); }
-  get speed() { return Math.min(760, ([370, 440, 520][this.opt.difficulty] + this.stage * 16 + this.boost) * (this.slow > 0 ? 0.68 : 1)); }
+  /** One wall that never stops coming down. */
+  readonly endless = this.opt.mode === 'endless'; rows = 0; private edge = 0;
+  constructor(o: GameOptions, e: GameEnv) { super(o, e); this.lives = [5, 3, 2][o.difficulty]; this.serve(); if (this.endless) { this.bricks = []; for (; this.rows < 7; this.rows++) this.bricks.push(...beltRow(this.rows, OY + (6 - this.rows) * BH, 0)); this.edge = OY; } this.say(this.endless ? 'Hold the wall back' : LEVELS[0].name, 'Press fire or tap to launch', 1.6); }
+  get speed() { return Math.min(this.endless ? 880 : 760, (this.endless ? 360 + heat(this.elapsed) * 105 + this.boost * 0.5 : [370, 440, 520][this.opt.difficulty] + this.stage * 16 + this.boost) * (this.slow > 0 ? 0.68 : 1)); }
   private serve() { this.balls = [{ x: this.px, y: H - 70, vx: 0, vy: 0, stuck: true, on: true, trail: [] }]; }
   launch() { for (const b of this.balls) if (b.stuck) { b.stuck = false; Object.assign(b, paddleBounce(0.25 * (this.env.rng() < 0.5 ? -1 : 1), this.speed)); this.env.sfx('bounce'); } }
   protected onAction(a: Action, d: boolean) { if (!d) return; if (a === 'fire' || a === 'up') this.launch(); if (a === 'left' || a === 'right') this.target = null; }
@@ -63,12 +70,22 @@ export default class PrismBreaker extends BaseGame {
       if (b.x < RB + 8) { b.x = RB + 8; b.vx = Math.abs(b.vx); this.env.sfx('bounce'); } if (b.x > W - RB - 8) { b.x = W - RB - 8; b.vx = -Math.abs(b.vx); this.env.sfx('bounce'); } if (b.y < RB + 44) { b.y = RB + 44; b.vy = Math.abs(b.vy); this.env.sfx('bounce'); }
       if (b.vy > 0 && b.y > H - 66 && b.y < H - 40 && Math.abs(b.x - this.px) < this.pw / 2 + RB) { Object.assign(b, paddleBounce((b.x - this.px) / (this.pw / 2), sp)); b.y = H - 66; this.combo = 0; this.boost = Math.min(200, this.boost + 5); this.env.sfx('bounce'); this.parts.burst(b.x, b.y, 5, '#3df0ff', 120, 0.3, 4); }
       if (b.y > H + 20) { b.on = false; return; }
-      if (b.y > OY - 12 && b.y < OY + BH * 11) for (const r of this.bricks) { if (r.hp <= 0) continue; const c = circleRect(b.x, b.y, RB, r.x, r.y, BW, BH); if (!c) continue; const steel = r.kind === 's'; this.hit(r, this.pierce > 0 ? 3 : 1); if (this.pierce > 0 && !steel) continue; b.x += c.nx * c.depth; b.y += c.ny * c.depth; const d = b.vx * c.nx + b.vy * c.ny; if (d < 0) { b.vx -= 2 * d * c.nx; b.vy -= 2 * d * c.ny; } break; }
+      if (b.y > OY - 12 && b.y < (this.endless ? H - 70 : OY + BH * 11)) for (const r of this.bricks) { if (r.hp <= 0) continue; const c = circleRect(b.x, b.y, RB, r.x, r.y, BW, BH); if (!c) continue; const steel = r.kind === 's'; this.hit(r, this.pierce > 0 ? 3 : 1); if (this.pierce > 0 && !steel) continue; b.x += c.nx * c.depth; b.y += c.ny * c.depth; const d = b.vx * c.nx + b.vy * c.ny; if (d < 0) { b.vx -= 2 * d * c.nx; b.vy -= 2 * d * c.ny; } break; }
     }
   }
+  /** Lowers the wall, faster over time, and hurries when little of it is left. */
+  private descend(dt: number) {
+    if (this.balls.some((b) => b.stuck)) return; let low = 0; for (const b of this.bricks) if (b.hp > 0) low = Math.max(low, b.y + BH);
+    const d = (low < OY + BH * 4 ? 46 : Math.min(26, 2 + heat(this.elapsed) * 5) * (this.slow > 0 ? 0.4 : 1)) * dt; for (const b of this.bricks) b.y += d; this.edge += d;
+    while (this.edge >= OY + BH) { this.edge -= BH; this.bricks.push(...beltRow(this.rows++, this.edge, heat(this.elapsed))); }
+    if (low + d > FLOOR) { this.env.sfx('boom'); for (const b of this.bricks) if (b.hp > 0 && b.y > FLOOR - BH * 7) { b.hp = 0; this.parts.burst(b.x + BW / 2, b.y + BH / 2, 5, hue(b.row), 260, 0.7, 6); } this.lose('The wall came down'); }
+    this.bricks = this.bricks.filter((b) => b.hp > 0);
+  }
+  private lose(why = '') { this.lives--; this.combo = 0; this.boost = 0; this.wide = this.laser = this.pierce = this.slow = 0; this.shake = 12; this.env.sfx('hurt'); if (this.lives <= 0) return this.finish(false); if (why) this.say(why, '', 1.4); this.serve(); }
   protected update(dt: number) {
+    if (this.endless) { this.descend(dt); if (this.over) return; }
     for (const k of ['wide', 'laser', 'pierce', 'slow'] as const) this[k] = Math.max(0, this[k] - dt);
-    this.pw += ((this.wide > 0 ? 140 : [104, 88, 74][this.opt.difficulty]) - this.pw) * Math.min(1, dt * 8);
+    this.pw += ((this.wide > 0 ? 140 : this.endless ? Math.max(58, 106 - heat(this.elapsed) * 15) : [104, 88, 74][this.opt.difficulty]) - this.pw) * Math.min(1, dt * 8);
     const d = (this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0); if (d) this.px += d * 560 * dt; else if (this.target !== null) this.px += clamp(this.target - this.px, -1500 * dt, 1500 * dt);
     this.px = clamp(this.px, this.pw / 2 + 8, W - this.pw / 2 - 8);
     for (const b of this.balls) if (b.stuck) { b.x = this.px; b.y = H - 68; } else if (b.on) this.moveBall(b, dt);
@@ -79,7 +96,8 @@ export default class PrismBreaker extends BaseGame {
     for (const r of this.bricks) r.flash -= dt;
     // Anti-stall: after 25 s without a break, clear the way by dropping a piercing pickup.
     if (!this.balls.some((b) => b.stuck) && (this.stall += dt) > 25) { this.stall = 0; const p = this.drops.find((q) => !q.on); if (p) Object.assign(p, { on: true, x: this.px, y: 300, k: 'P' }); }
-    if (!this.balls.length) { this.lives--; this.combo = 0; this.boost = 0; this.wide = this.laser = this.pierce = this.slow = 0; this.shake = 12; this.env.sfx('hurt'); if (this.lives <= 0) return this.finish(false); this.serve(); }
+    if (!this.balls.length) { this.lose(); if (this.over) return; }
+    if (this.endless) { this.note = ''; return; }
     if (!this.bricks.some((b) => b.hp > 0 && b.kind !== 's')) {
       this.stage++; this.level = this.stage + 1; this.count('levels'); this.score += 250 * this.stage; this.env.sfx('big'); for (let i = 0; i < 6; i++) this.parts.burst(80 + i * 76, 240, 16, hue(i), 300, 1, 7);
       this.bricks = buildLevel(this.stage); for (const q of this.drops) q.on = false; this.boost = 0; this.serve(); this.say(LEVELS[this.stage % LEVELS.length].name, `Level ${this.stage + 1}`, 1.6);

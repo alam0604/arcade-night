@@ -136,6 +136,9 @@ export function glow(c: CanvasRenderingContext2D, x: number, y: number, r: numbe
   c.globalAlpha = a;
 }
 
+/** How hard an endless run is after t seconds: 0 gentle, 1 difficult at two minutes, 2 very difficult at four and a half, and it keeps rising. */
+export const heat = (t: number) => (t < 120 ? t / 120 : 1 + (t - 120) / 150);
+
 /** Small seeded generator so daily challenges and tests are repeatable. */
 export function mulberry(seed: number) {
   return () => {
