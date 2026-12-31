@@ -4,7 +4,11 @@ import { GAME } from '../data/games';
 import { SPRITES } from '../games/sprites';
 import { useStore } from '../state/store';
 import { audio } from '../engine/audio';
-import { PREVIEW } from './previews';
+import invaders from '../assets/invaders.webp';
+import carrom from '../assets/carrom.webp';
+import blockverse from '../assets/blockverse.webp';
+import serpent from '../assets/serpent.webp';
+import prism from '../assets/prism.webp';
 
 export function useReduced() {
   const m = useStore((s) => s.settings.motion), [sys, set] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -51,18 +55,9 @@ export function Dialog({ onClose, label, children, wide }: { onClose: () => void
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
   return <dialog ref={ref} aria-label={label} style={wide ? { width: 'min(860px, 100vw - 24px)' } : undefined} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}><div className="panel">{children}<button className="icon-btn" style={{ position: 'absolute', right: 12, top: 12 }} aria-label="Close" onClick={onClose}><Glyph n="close" /></button></div></dialog>;
 }
-export function Preview({ id, play = true }: { id: GameId; play?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null), reduced = useReduced();
-  useEffect(() => {
-    const cv = ref.current!, c = cv.getContext('2d')!; let raf = 0, seen = false, last = 0, t = 2.1 + GAME[id].lat; const dpr = Math.min(1.5, devicePixelRatio || 1);
-    const draw = () => { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr); if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr); c.setTransform(dpr, 0, 0, dpr, 0, 0); PREVIEW[id](c, w, h, t); };
-    const f = (now: number) => { raf = 0; if (!seen || document.hidden) return; if (now - last > 30) { t += Math.min(0.05, (now - last) / 1000); last = now; draw(); } if (play && !reduced) raf = requestAnimationFrame(f); };
-    const kick = () => { if (!raf) raf = requestAnimationFrame(f); };
-    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) kick(); }); io.observe(cv); const ro = new ResizeObserver(draw); ro.observe(cv); document.addEventListener('visibilitychange', kick);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); document.removeEventListener('visibilitychange', kick); };
-  }, [id, play, reduced]);
-  return <canvas ref={ref} aria-hidden="true" />;
-}
+/** Cover art: each picture is a render of that game's own 3D world. */
+export const COVER: Record<GameId, string> = { invaders, carrom, blockverse, serpent, prism };
+export const Preview = ({ id }: { id: GameId }) => <img className="cover" src={COVER[id]} alt="" loading="lazy" decoding="async" draggable={false} />;
 export function Confetti() {
   const ref = useRef<HTMLCanvasElement>(null), reduced = useReduced();
   useEffect(() => {

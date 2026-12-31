@@ -32,7 +32,7 @@ export default class PrismBreaker extends BaseGame {
   drops: { x: number; y: number; k: Power; on: boolean }[] = Array.from({ length: 8 }, () => ({ x: 0, y: 0, k: 'M' as Power, on: false }));
   bolts = Array.from({ length: 24 }, () => ({ x: 0, y: 0, on: false }));
   wide = 0; laser = 0; pierce = 0; slow = 0; boost = 0;
-  private target: number | null = null; private boltT = 0; private stall = 0;
+  private target: number | null = null; private boltT = 0; stall = 0;
   constructor(o: GameOptions, e: GameEnv) { super(o, e); this.lives = [5, 3, 2][o.difficulty]; this.serve(); this.say(LEVELS[0].name, 'Press fire or tap to launch', 1.6); }
   get speed() { return Math.min(760, ([370, 440, 520][this.opt.difficulty] + this.stage * 16 + this.boost) * (this.slow > 0 ? 0.68 : 1)); }
   private serve() { this.balls = [{ x: this.px, y: H - 70, vx: 0, vy: 0, stuck: true, on: true, trail: [] }]; }

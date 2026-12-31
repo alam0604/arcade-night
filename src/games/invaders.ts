@@ -39,7 +39,7 @@ export default class NeonInvaders extends BaseGame {
   drops: Drop[] = Array.from({ length: 8 }, () => ({ on: false, x: 0, y: 0, kind: 'W' as DropKind }));
   boss: { hp: number; max: number; x: number; y: number; t: number; phase: number; flash: number } | null = null;
   form: Formation = 'ranks';
-  private waveT = 0; private cool = 0; private inv = 0; private comboT = 0; private gap = 1.2; private fireT = 1.5; private diveT = 4;
+  private waveT = 0; private cool = 0; inv = 0; private comboT = 0; private gap = 1.2; private fireT = 1.5; private diveT = 4;
   private target: number | null = null;
   private stars = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: 0.3 + Math.random() }));
 
@@ -180,6 +180,10 @@ export default class NeonInvaders extends BaseGame {
       }
     }
     this.note = `Weapon ${this.weapon} of 4, Nova ${this.nova}`;
+  }
+  protected extras(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, f: string) {
+    if (this.boss) { const [x0, y] = P(110, 18), [x1] = P(430, 18); c.fillStyle = 'rgba(10,4,30,.8)'; c.fillRect(x0 - 3, y - 3, x1 - x0 + 6, 14 * k + 6); c.fillStyle = '#ff2f62'; c.fillRect(x0, y, (x1 - x0) * Math.max(0, this.boss.hp / this.boss.max), 14 * k); c.fillStyle = '#fff'; c.font = `${Math.round(17 * k)}px ${f}`; c.fillText('Lantern King', (x0 + x1) / 2, y + 34 * k); }
+    if (this.combo > 5) { const [x, y] = P(this.px, this.py + 46); c.fillStyle = '#ffd23d'; c.font = `${Math.round(20 * k)}px ${f}`; c.fillText(`x${comboMult(this.combo)}`, x, y); }
   }
   protected paint(c: CanvasRenderingContext2D) {
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a0626'); g.addColorStop(0.6, '#1b0c4a'); g.addColorStop(1, '#3a1068');

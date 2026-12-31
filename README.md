@@ -10,6 +10,14 @@ Five arcade games from five places, rebuilt from scratch and joined into one tri
 | Serpent | The Atlantic (San Diego to Finland) | Blockade, 1976, and Nokia's Snake, 1997 |
 | Prism Breaker | California | Breakout, 1976 |
 
+Each game is played inside its own 3D world, built in code with Three.js:
+
+- **Neon Invaders**: a rainy voxel Tokyo on dark water, with a pagoda, a cherry tree and Mount Fuji behind.
+- **Royal Strike**: an engraved carrom board in a haveli courtyard at lamp-lighting time.
+- **Blockverse**: a puzzle machine with working dials and gears, among constructivist towers and space-age monuments.
+- **Serpent**: a floating forest island with a running stream, day and night, and a serpent with a face.
+- **Prism Breaker**: glass bricks in a 1980s arcade hall that opens onto a striped sunset.
+
 All artwork, music and code here is original. ARCADIA is not affiliated with the makers of the games it celebrates.
 
 ## Run it
@@ -53,6 +61,19 @@ rating = 1000 × (1 − 2^(−score / par))
 
 Par scores 500 and each further par halves the distance to 1,000, so one runaway game cannot decide a tour. Pars live in `src/data/games.ts`. They were set from bot runs and judgement, so expect to adjust them once real people have played.
 
+## The 3D worlds
+
+The game class stays the only source of truth. A `World` reads it once per frame and never writes to it, so the rules, scores and tests are the same as before the 3D version.
+
+- `world/stage.ts` owns WebGL, bloom, shadows and resolution.
+- `world/world.ts` has the camera shots (entry, menu, play), the mapping between game pixels and 3D space in both directions, debris and clean-up.
+- `world/kit.ts` has the building tools: boxes baked into one draw call, instanced swarms, voxel models made from the pixel sprites, and particles that move on the graphics card.
+- One file per world. If WebGL is missing, the original flat drawing takes over.
+
+Graphics can be set to Low, Medium, High or Auto. Auto starts from the device and then adjusts: it lowers resolution first, then bloom, then shadows, and climbs back when there is room.
+
+Cultural notes: signs use real words (遊 play, 夜市 night market, 桜 cherry, ИГРА game). The courtyard borrows cusped arches, marigold garlands and rangoli. The Soviet world draws on constructivist posters, Shukhov's lattice towers and early satellites, and uses no party or state symbols. The serpent is a friendly creature of its own, not a depiction of any deity.
+
 ## Structure
 
 ```
@@ -60,6 +81,7 @@ src/
   engine/      loop, phase machine, base class, collision, particles, audio
   games/       five game classes, carrom rules, sprites, bots
   state/       pure progression rules, saved store
+  world/       3D stage, building kit and the five worlds
   data/        game list, stories, land mask
   ui/          cabinet, globe, map, stamps, share cards, dialogs
   pages/       home, tour, passport, rankings, profile, about, booth
@@ -73,7 +95,7 @@ A game is one class with `update(dt)` and `paint(ctx)`. To add one, extend `Base
 | Choice | Why |
 | --- | --- |
 | React, TypeScript, Vite, Tailwind | Fast to build, small output, typed game state |
-| Canvas 2D | Enough for these games, works everywhere |
+| Three.js, used directly | Per-frame control and instancing without a React layer in the loop |
 | Own physics, not Matter.js | Carrom needs discs and four walls, which is about 60 lines |
 | Zustand with localStorage | Saves progress. Falls back to memory if storage is blocked |
 | Web Audio synthesis | Every sound and tune is generated, so there are no audio files |
@@ -84,7 +106,8 @@ A game is one class with `update(dt)` and `paint(ctx)`. To add one, extend `Base
 - Simulation runs at a fixed 120 Hz in an accumulator and draws once per animation frame.
 - Per-frame state stays out of React. The score panel is written to the page about ten times a second.
 - Bullets, enemies, pickups and particles are pooled. Glows, tiles, boards and backdrops are drawn once and reused.
-- Each game is its own chunk of 4 to 6 KB gzipped. First load is about 175 KB of script, gzipped.
+- First load is about 166 KB of script, gzipped. Three.js (about 150 KB) and each world (6 to 8 KB) load when a game is opened.
+- A full scene is 40 to 80 draw calls.
 - Particle count drops when frames run long, and starts lower on devices with four cores or fewer.
 - Games pause when the tab is hidden or loses focus. Loops, listeners and audio are released on exit.
 

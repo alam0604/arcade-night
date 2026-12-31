@@ -6,9 +6,11 @@ export class Loop {
   private last = 0;
   private acc = 0;
   running = false;
+  /** false keeps drawing the scene while the game itself stands still. */
+  sim = true;
   /** Smoothed frame time in ms, used to lower effects on slow devices. */
   frameMs = 16;
-  constructor(private step: (dt: number) => void, private draw: () => void) {}
+  constructor(private step: (dt: number) => void, private draw: (dt: number) => void) {}
   start() {
     if (this.running) return;
     this.running = true;
@@ -23,8 +25,9 @@ export class Loop {
     this.last = now;
     this.frameMs += (Math.min(ms, 100) - this.frameMs) * 0.05;
     this.acc += Math.max(0, Math.min(ms / 1000, 0.1)); // never try to catch up more than 100 ms
-    while (this.acc >= STEP && this.running) { this.step(STEP); this.acc -= STEP; }
-    this.draw();
+    if (!this.sim) this.acc = 0;
+    while (this.acc >= STEP && this.running && this.sim) { this.step(STEP); this.acc -= STEP; }
+    this.draw(Math.max(0, Math.min(ms / 1000, 0.1)));
     if (this.running) this.raf = requestAnimationFrame(this.tick);
   };
 }

@@ -32,14 +32,14 @@ const TONES: Record<SfxName, Tone[]> = {
 const NOISY = new Set<SfxName>(['boom', 'hurt', 'stamp', 'big']);
 
 /** Original sixteen-step loops. Numbers are scale degrees, null is a rest. */
-interface Track { bpm: number; root: number; scale: number[]; lead: OscillatorType; bass: (number | null)[]; arp: (number | null)[]; kick: string; tick: string; drone?: boolean; shift: number[] }
+interface Track { bpm: number; root: number; scale: number[]; lead: OscillatorType; bass: (number | null)[]; arp: (number | null)[]; kick: string; tick: string; drone?: boolean; voice: 'koto' | 'theremin' | 'flute' | 'string' | 'synth'; shift: number[] }
 const _ = null;
 export const TRACKS: Record<string, Track> = {
-  invaders: { bpm: 132, root: 45, scale: [0, 2, 3, 7, 8], lead: 'square', bass: [0, _, 0, 0, _, 0, 0, _, 0, _, 0, 0, _, 0, 3, _], arp: [0, 2, 4, 5, 4, 2, 7, 5, 0, 2, 4, 9, 7, 5, 4, 2], kick: 'x...x...x...x...', tick: '..x...x...x...xx', shift: [0, 0, 3, 1] },
-  blockverse: { bpm: 112, root: 43, scale: [0, 2, 3, 5, 7, 8, 10], lead: 'triangle', bass: [0, _, 4, _, 0, _, 4, _, 3, _, 0, _, 3, _, 0, _], arp: [7, _, 9, 11, _, 9, 7, _, 6, _, 7, 9, _, 4, _, _], kick: 'x.......x.......', tick: '....x.......x...', shift: [0, 3, 5, 4] },
-  serpent: { bpm: 96, root: 48, scale: [0, 2, 4, 7, 9], lead: 'sine', bass: [0, _, _, _, 2, _, _, _, 0, _, _, _, 3, _, _, _], arp: [5, _, 7, _, 9, 7, _, 5, _, 8, _, 7, _, 5, 4, _], kick: 'x.....x...x.....', tick: '..x..x....x..x..', shift: [0, 4, 2, 3] },
-  carrom: { bpm: 88, root: 50, scale: [0, 1, 4, 5, 7, 8, 11], lead: 'triangle', bass: [0, _, _, _, _, _, 4, _, 0, _, _, _, _, _, _, _], arp: [7, _, _, 8, 7, _, 5, _, 4, _, 5, 4, 1, _, 0, _], kick: 'x..x..x...x..x..', tick: '.x..x..x.x..x.xx', drone: true, shift: [0, 0, 2, 0] },
-  prism: { bpm: 120, root: 45, scale: [0, 2, 4, 5, 7, 9, 10], lead: 'sawtooth', bass: [0, 0, _, 0, 0, _, 0, _, 0, 0, _, 0, 0, _, 4, _], arp: [7, _, 9, _, 11, _, 14, 11, _, 9, _, 11, 9, _, 7, _], kick: 'x...x...x...x...', tick: '..x...x...x...x.', shift: [0, 5, 3, 4] },
+  invaders: { bpm: 132, root: 45, scale: [0, 2, 3, 7, 8], lead: 'square', bass: [0, _, 0, 0, _, 0, 0, _, 0, _, 0, 0, _, 0, 3, _], arp: [0, 2, 4, 5, 4, 2, 7, 5, 0, 2, 4, 9, 7, 5, 4, 2], kick: 'x...x...x...x...', tick: '..x...x...x...xx', voice: 'koto', shift: [0, 0, 3, 1] },
+  blockverse: { bpm: 112, root: 43, scale: [0, 2, 3, 5, 7, 8, 10], lead: 'triangle', bass: [0, _, 4, _, 0, _, 4, _, 3, _, 0, _, 3, _, 0, _], arp: [7, _, 9, 11, _, 9, 7, _, 6, _, 7, 9, _, 4, _, _], kick: 'x.......x.......', tick: '....x.......x...', voice: 'theremin', shift: [0, 3, 5, 4] },
+  serpent: { bpm: 96, root: 48, scale: [0, 2, 4, 7, 9], lead: 'sine', bass: [0, _, _, _, 2, _, _, _, 0, _, _, _, 3, _, _, _], arp: [5, _, 7, _, 9, 7, _, 5, _, 8, _, 7, _, 5, 4, _], kick: 'x.....x...x.....', tick: '..x..x....x..x..', voice: 'flute', shift: [0, 4, 2, 3] },
+  carrom: { bpm: 88, root: 50, scale: [0, 1, 4, 5, 7, 8, 11], lead: 'triangle', bass: [0, _, _, _, _, _, 4, _, 0, _, _, _, _, _, _, _], arp: [7, _, _, 8, 7, _, 5, _, 4, _, 5, 4, 1, _, 0, _], kick: 'x..x..x...x..x..', tick: '.x..x..x.x..x.xx', drone: true, voice: 'string', shift: [0, 0, 2, 0] },
+  prism: { bpm: 120, root: 45, scale: [0, 2, 4, 5, 7, 9, 10], lead: 'sawtooth', bass: [0, 0, _, 0, 0, _, 0, _, 0, 0, _, 0, 0, _, 4, _], arp: [7, _, 9, _, 11, _, 14, 11, _, 9, _, 11, 9, _, 7, _], kick: 'x...x...x...x...', tick: '..x...x...x...x.', voice: 'synth', shift: [0, 5, 3, 4] },
 };
 export type Ambience = 'off' | 'rain' | 'hum' | 'waves';
 
@@ -84,6 +84,16 @@ class AudioEngine {
     o.connect(g).connect(out); o.start(s); o.stop(s + d + 0.02);
     o.onended = () => { o.disconnect(); g.disconnect(); };
   }
+  /** Five small synth instruments, each a nod to a sound from its world. */
+  private voice(kind: Track['voice'], f: number, at: number, len: number) {
+    const c = this.ctx!, g = c.createGain(), out = this.musicG, os: OscillatorNode[] = [], osc = (type: OscillatorType, fr: number, detune = 0) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(fr, at); o.detune.value = detune; os.push(o); return o; }; let end = at + 0.5; const G = g.gain; G.setValueAtTime(0.0001, at); let head: AudioNode = g;
+    if (kind === 'koto') { const o = osc('triangle', f * 1.012); o.frequency.exponentialRampToValueAtTime(f, at + 0.05); o.connect(g); const h = c.createGain(); h.gain.setValueAtTime(0.35, at); h.gain.exponentialRampToValueAtTime(0.001, at + 0.12); osc('sine', f * 3).connect(h).connect(g); G.exponentialRampToValueAtTime(0.13, at + 0.004); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.55)); }
+    else if (kind === 'theremin') { end = at + len * 2.6; const o = osc('sine', f * 0.94), l = osc('sine', 5.6), lg = c.createGain(); l.frequency.setValueAtTime(5.6, at); lg.gain.value = f * 0.012; l.connect(lg).connect(o.frequency); o.frequency.exponentialRampToValueAtTime(f, at + 0.09); o.connect(g); G.linearRampToValueAtTime(0.075, at + 0.08); G.exponentialRampToValueAtTime(0.0001, end); }
+    else if (kind === 'flute') { end = at + len * 2.4; osc('sine', f).connect(g); const h = c.createGain(); h.gain.value = 0.18; osc('triangle', f * 2).connect(h).connect(g); G.linearRampToValueAtTime(0.09, at + 0.05); G.exponentialRampToValueAtTime(0.0001, end); this.hiss(at, 0.07, 0.03, 3200, out, 'bandpass'); }
+    else if (kind === 'string') { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 3; b.frequency.setValueAtTime(f * 7, at); b.frequency.exponentialRampToValueAtTime(f * 2, at + 0.5); b.connect(g); const o = osc('sawtooth', f * 1.03); o.frequency.exponentialRampToValueAtTime(f, at + 0.07); o.connect(b); osc('sawtooth', f * 1.5, 6).connect(b); G.exponentialRampToValueAtTime(0.2, at + 0.005); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.9)); }
+    else { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.setValueAtTime(3400, at); b.frequency.exponentialRampToValueAtTime(500, at + 0.3); b.connect(g); for (const d of [-9, 9]) osc('sawtooth', f, d).connect(b); G.exponentialRampToValueAtTime(0.06, at + 0.006); G.exponentialRampToValueAtTime(0.0001, (end = at + 0.36)); }
+    head.connect(out); for (const o of os) { o.start(at); o.stop(end + 0.02); } os[0].onended = () => { os.forEach((o) => o.disconnect()); g.disconnect(); };
+  }
   private hiss(at: number, d: number, v: number, freq: number, out: GainNode, type: BiquadFilterType = 'lowpass') {
     const c = this.ctx!, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     n.buffer = this.noise; f.type = type; f.frequency.value = freq;
@@ -98,6 +108,7 @@ class AudioEngine {
     if (now - (this.lastPlayed[name] ?? -1) < 0.03) return; // stops stacked copies in one frame
     this.lastPlayed[name] = now;
     for (const t of TONES[name]) this.tone(t, this.sfxG, now);
+    if (name === 'brick') this.hiss(now, 0.16, 0.12, 5200, this.sfxG, 'highpass'); // glass
     if (NOISY.has(name)) this.hiss(now, 0.35, 0.22, name === 'stamp' ? 400 : 1400, this.sfxG);
   };
   music(id: string | null) {
@@ -125,7 +136,7 @@ class AudioEngine {
       const i = this.stepI % 16, bar = Math.floor(this.stepI / 16), sh = tr.shift[bar % 4], t = this.nextAt;
       const b = tr.bass[i], a = tr.arp[(i + (bar % 8 >= 4 ? 8 : 0)) % 16];
       if (b !== null) { const f = hz(note(tr, b + sh)); this.tone(['triangle', f, f, len * 1.7, 0.22], this.musicG, t); }
-      if (a !== null && bar % 8 !== 0) { const f = hz(note(tr, a + sh) + 12); this.tone([tr.lead, f, f, len * 1.4, tr.lead === 'sine' ? 0.12 : 0.05], this.musicG, t); }
+      if (a !== null && bar % 8 !== 0) { const f = hz(note(tr, a + sh) + 12); this.voice(tr.voice, f, t, len); }
       if (tr.kick[i] === 'x') this.tone(['sine', tr.drone ? 210 : 130, tr.drone ? 95 : 42, 0.14, 0.32], this.musicG, t);
       if (tr.tick[i] === 'x') this.hiss(t, 0.04, 0.07, 6500, this.musicG, 'highpass');
       this.stepI++; this.nextAt += len;

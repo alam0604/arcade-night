@@ -4,6 +4,8 @@ interface P { x: number; y: number; vx: number; vy: number; life: number; max: n
 export class Particles {
   private pool: P[];
   private next = 0;
+  /** When a 3D world is attached, bursts go there instead of the flat pool. */
+  sink: ((x: number, y: number, n: number, color: string, speed: number, life: number, size: number) => void) | null = null;
   constructor(private cap = 500, public quality = 1) {
     this.pool = Array.from({ length: cap }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 2, color: '#fff', g: 0 }));
   }
@@ -14,6 +16,7 @@ export class Particles {
   }
   burst(x: number, y: number, n: number, color: string, speed = 180, life = 0.6, size = 4, g = 0) {
     const count = Math.max(2, Math.round(n * this.quality));
+    if (this.sink) { this.sink(x, y, Math.min(count, 40), color, speed, life, size); return; }
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
       this.emit(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.5 + Math.random() * 0.5), size * (0.5 + Math.random() * 0.7), color, g);

@@ -48,13 +48,13 @@ export const lineScore = (rows: number, level: number, combo: number, backToBack
 export const gravity = (level: number) => Math.pow(0.8 - (Math.min(level, 20) - 1) * 0.007, Math.min(level, 20) - 1);
 
 const CS = 32, BX = 110, BY = 56;
-const COLORS = ['', '#6fe9ff', '#ffe27a', '#c48bff', '#4be3a4', '#ff6b8f', '#6f8dff', '#ffa25e'];
+const COLORS = ['', '#e9d9ae', '#f2a516', '#b23a7e', '#4fb3a0', '#e0382e', '#4a78c8', '#e87a34'];
 
 export default class Blockverse extends BaseGame {
   grid = newGrid();
   bag: Piece[] = []; queue: Piece[] = []; holdP: Piece | null = null; canHold = true;
   p: Piece = 0; rot = 0; x = 3; y = 0; lines = 0; b2b = false;
-  private fall = 0; private lockT = 0; private resets = 0; private das = 0; private clearT = 0; private clearing: number[] = [];
+  private fall = 0; lockT = 0; private resets = 0; private das = 0; clearT = 0; clearing: number[] = [];
   private start = 1; private sprites: HTMLCanvasElement[] = [];
   private touch: { x: number; y: number; sx: number; sy: number; t: number; moved: boolean } | null = null;
 
@@ -136,6 +136,9 @@ export default class Blockverse extends BaseGame {
   private mini(c: CanvasRenderingContext2D, p: Piece, x: number, y: number, s: number, dim = false) {
     const cs = cellsOf(p, 0), w = Math.max(...cs.map((k) => k[0])) + 1, h0 = Math.min(...cs.map((k) => k[1]));
     c.globalAlpha = dim ? 0.35 : 1; for (const [cx, cy] of cs) c.drawImage(this.tile(p + 1), x + (cx - w / 2) * s, y + (cy - h0) * s, s, s); c.globalAlpha = 1;
+  }
+  protected extras(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, f: string) {
+    c.fillStyle = '#ffe9bd'; c.font = `${Math.round(16 * k)}px ${f}`; for (const [t, x] of [['Hold', 55], ['Next', W - 55]] as const) c.fillText(t, ...P(x, 92));
   }
   protected paint(c: CanvasRenderingContext2D) {
     const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0c1238'); g.addColorStop(1, '#2a0f3d'); c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40);

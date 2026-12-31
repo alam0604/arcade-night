@@ -67,8 +67,8 @@ export default class RoyalStrike extends BaseGame {
   phase: 'place' | 'roll' | 'think' = 'place';
   angle = -Math.PI / 2; power = 0; strikes = 0;
   private got: Pocketed[] = []; private think = 0; private plan: ReturnType<typeof planShot> | null = null; private roll = 0;
-  private drag: 'slide' | 'aim' | null = null; private charging = false; private chargeT = 0; private bg: HTMLCanvasElement | null = null;
-  private sinks: { x: number; y: number; k: Pocketed; t: number; p: number }[] = [];
+  private drag: 'slide' | 'aim' | null = null; charging = false; private chargeT = 0; private bg: HTMLCanvasElement | null = null;
+  sinks: { x: number; y: number; k: Pocketed; t: number; p: number }[] = [];
   readonly two: boolean;
   constructor(o: GameOptions, e: GameEnv) { super(o, e); this.showLives = false; this.two = o.mode === 'two'; this.setNote(); }
   private get human() { return this.two || this.match.turn === 0; }
@@ -154,6 +154,9 @@ export default class RoyalStrike extends BaseGame {
     c.fillStyle = 'rgba(40,15,5,.35)'; c.beginPath(); c.arc(x + 2, y + 3, r, 0, 7); c.fill();
     c.fillStyle = b; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = e; c.lineWidth = 1.4; c.stroke(); c.strokeStyle = a; c.lineWidth = r * 0.16; c.beginPath(); c.arc(x, y, r * 0.64, 0, 7); c.stroke();
     c.fillStyle = k === 'S' ? '#6c4bd1' : a; if (k === 'B') { c.fillRect(x - r * 0.28, y - r * 0.09, r * 0.56, r * 0.18); } else if (k === 'Q') { c.beginPath(); c.moveTo(x - r * 0.35, y + r * 0.25); c.lineTo(x - r * 0.4, y - r * 0.2); c.lineTo(x - r * 0.15, y); c.lineTo(x, y - r * 0.35); c.lineTo(x + r * 0.15, y); c.lineTo(x + r * 0.4, y - r * 0.2); c.lineTo(x + r * 0.35, y + r * 0.25); c.fill(); } else { c.beginPath(); c.arc(x, y, r * 0.25, 0, 7); c.fill(); }
+  }
+  protected extras(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, f: string) {
+    if (this.match.queen !== 'pending') return; const [x, y] = P(W / 2, T - 48); c.fillStyle = '#ffe0a0'; c.font = `${Math.round(22 * k)}px ${f}`; c.fillText('Cover the queen', x, y);
   }
   protected paint(c: CanvasRenderingContext2D) {
     c.fillStyle = '#1d0c14'; c.fillRect(-20, -20, W + 40, H + 40); c.drawImage(this.backdrop(), 0, 0, W, H);

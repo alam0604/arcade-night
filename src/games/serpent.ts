@@ -10,10 +10,10 @@ export const comboBonus = (combo: number) => Math.min(8, 1 + Math.floor(combo / 
 
 export interface Arena { id: string; name: string; hue: [string, string]; walls: (x: number, y: number) => boolean; edge: boolean }
 export const ARENAS: Arena[] = [
-  { id: 'lagoon', name: 'Glass Lagoon', hue: ['#04211f', '#06363a'], edge: false, walls: () => false },
-  { id: 'reef', name: 'Lantern Reef', hue: ['#0a1c33', '#0d3a3a'], edge: false, walls: (x, y) => (x === 4 || x === 13) && ((y > 3 && y < 9) || (y > 14 && y < 20)) },
+  { id: 'lagoon', name: 'Sunlit Meadow', hue: ['#04211f', '#06363a'], edge: false, walls: () => false },
+  { id: 'reef', name: 'Stone Circles', hue: ['#0a1c33', '#0d3a3a'], edge: false, walls: (x, y) => (x === 4 || x === 13) && ((y > 3 && y < 9) || (y > 14 && y < 20)) },
   { id: 'gate', name: 'Moon Gates', hue: ['#160f38', '#113a44'], edge: true, walls: (x, y) => (y === 8 || y === 15) && x > 3 && x < 14 && x !== 8 && x !== 9 },
-  { id: 'abyss', name: 'The Abyss', hue: ['#060b1c', '#0b2a38'], edge: true, walls: (x, y) => (Math.abs(x - 8.5) === 4.5 && Math.abs(y - 11.5) > 3 && Math.abs(y - 11.5) < 8) || (Math.abs(y - 11.5) === 0.5 && (x < 3 || x > 14)) },
+  { id: 'abyss', name: 'Deep Hollow', hue: ['#060b1c', '#0b2a38'], edge: true, walls: (x, y) => (Math.abs(x - 8.5) === 4.5 && Math.abs(y - 11.5) > 3 && Math.abs(y - 11.5) < 8) || (Math.abs(y - 11.5) === 0.5 && (x < 3 || x > 14)) },
 ];
 type Item = { x: number; y: number; kind: 'orb' | 'gold' | 'ghost' | 'slow' | 'magnet'; ttl: number };
 interface Jelly { x: number; y: number; px: number; py: number; d: Dir; t: number }
@@ -23,7 +23,7 @@ export default class Serpent extends BaseGame {
   body: Pt[] = []; prev: Pt[] = []; dir: Dir = 0; turns: Dir[] = []; grow = 0;
   arena = 0; items: Item[] = []; jellies: Jelly[] = [];
   ghost = 0; slow = 0; magnet = 0; energy = 1;
-  private t = 0; private comboT = 0; private eaten = 0; private itemT = 6; private jellyT = 12; private inv = 0; private origin: Pt | null = null; private bg: HTMLCanvasElement | null = null; private bgId = -1;
+  t = 0; comboT = 0; private eaten = 0; private itemT = 6; private jellyT = 12; inv = 0; private origin: Pt | null = null; private bg: HTMLCanvasElement | null = null; private bgId = -1;
 
   constructor(o: GameOptions, e: GameEnv) { super(o, e); this.lives = o.mode === 'survival' ? 1 : 3; this.reset(); this.spawn('orb'); if (o.mode === 'survival') { this.addJelly(); this.addJelly(); } }
   get walls() { return ARENAS[this.arena]; }
@@ -54,12 +54,12 @@ export default class Serpent extends BaseGame {
       this.score += pts; this.grow += it.kind === 'gold' ? 2 : 1; this.count('orbs'); if (it.kind === 'gold') this.count('gold'); this.energy = Math.min(1, this.energy + 0.25);
       this.float(x, y, m > 1 ? `+${pts}  x${m}` : `+${pts}`, c); this.env.sfx(it.kind === 'gold' ? 'coin' : 'eat');
       if (it.kind === 'orb') { this.spawn('orb'); this.eaten++; if (this.eaten % 7 === 0) this.levelUp(); }
-    } else { this.env.sfx('power'); this.count('powers'); this.score += 20; this[it.kind] = 6; this.float(x, y, { ghost: 'Ghost: pass through', slow: 'Slow water', magnet: 'Orb magnet' }[it.kind], c); }
+    } else { this.env.sfx('power'); this.count('powers'); this.score += 20; this[it.kind] = 6; this.float(x, y, { ghost: 'Ghost: pass through', slow: 'Slow time', magnet: 'Orb magnet' }[it.kind], c); }
   }
   private levelUp() {
     this.level++; this.score += 50 * this.level; this.env.sfx('clear');
     if (this.level % 3 === 1 && this.opt.mode !== 'survival') {
-      this.arena = (this.arena + 1) % ARENAS.length; const len = this.body.length; this.jellies = []; this.reset(); this.grow = Math.max(0, len - 5); this.inv = 1.8; this.items = []; this.spawn('orb'); this.say(this.walls.name, this.walls.edge ? 'The edges are solid here' : 'Swim through the edges'); this.count('arenas');
+      this.arena = (this.arena + 1) % ARENAS.length; const len = this.body.length; this.jellies = []; this.reset(); this.grow = Math.max(0, len - 5); this.inv = 1.8; this.items = []; this.spawn('orb'); this.say(this.walls.name, this.walls.edge ? 'Mind the fence' : 'Edges wrap around'); this.count('arenas');
     } else this.float(W / 2, 80, `Level ${this.level}`, '#fff', 28);
     if (this.level > 1 && this.jellies.length < 5) this.addJelly();
   }
@@ -93,7 +93,7 @@ export default class Serpent extends BaseGame {
       if (this.ghost <= 0 && this.body.some((b, i) => i < 1 && b.x === j.x && b.y === j.y)) { this.die(); if (this.over) return; }
     }
     this.stats.length = Math.max(this.stats.length ?? 0, this.body.length);
-    this.note = this.ghost > 0 ? 'Ghost active' : this.slow > 0 ? 'Slow water' : this.magnet > 0 ? 'Magnet active' : `Length ${this.body.length}`;
+    this.note = this.ghost > 0 ? 'Ghost active' : this.slow > 0 ? 'Slow time' : this.magnet > 0 ? 'Magnet active' : `Length ${this.body.length}`;
   }
   private backdrop() {
     if (this.bg && this.bgId === this.arena) return this.bg;
@@ -104,6 +104,9 @@ export default class Serpent extends BaseGame {
     for (let x = 0; x < GW; x++) for (let y = 0; y < GH; y++) if (a.walls(x, y)) { c.fillStyle = '#0f5a5c'; c.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2); c.fillStyle = '#25a38f'; c.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, 5); c.fillStyle = '#8ff5d0'; c.fillRect(x * CELL + 8, y * CELL + 13, 4, 4); c.fillRect(x * CELL + 19, y * CELL + 20, 3, 3); }
     if (a.edge) { c.strokeStyle = '#25a38f'; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6); }
     this.bg = s; this.bgId = this.arena; return s;
+  }
+  protected extras(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, f: string) {
+    const [x0, y] = P(180, H + 4), [x1] = P(360, H + 4); c.fillStyle = 'rgba(8,40,30,.65)'; c.fillRect(x0 - 2, y, x1 - x0 + 4, 8 * k); c.fillStyle = this.energy > 0.3 ? '#ffe27a' : '#ff8a5a'; c.fillRect(x0, y + 2, (x1 - x0) * this.energy, 8 * k - 4); void f;
   }
   protected paint(c: CanvasRenderingContext2D) {
     c.fillStyle = '#04110f'; c.fillRect(-20, -20, W + 40, H + 40); c.drawImage(this.backdrop(), 0, 0);

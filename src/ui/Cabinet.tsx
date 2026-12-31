@@ -1,116 +1,139 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DIFFICULTY, GAME, GAMES, type GameId } from '../data/games';
-import { H, W, type Action, type BaseGame } from '../engine/base';
+import { H, W, type Action, type BaseGame, type GameEnv } from '../engine/base';
 import { audio } from '../engine/audio';
 import { Loop } from '../engine/loop';
 import { nextPhase, type Phase, type PhaseEvent } from '../engine/session';
+import type { World } from '../world/world';
 import { useStore } from '../state/store';
 import type { Outcome, Result } from '../state/progression';
 import { Confetti, Counter, Glyph, Icon, clock, fmt, useReduced } from './bits';
 import { Stamp } from './art';
+import { Portal } from './Portal';
 import { ShareDialog, challengeLink } from './share';
 import { go } from './router';
 
 export interface Leg { seconds: number; index: number; total: number; difficulty?: 0 | 1 | 2; onDone: (r: Result, o: Outcome | null) => void; onQuit: () => void; booth?: boolean }
 const keyName = (k: string) => k.replace(/^Key|^Digit/, '').replace('Arrow', '').replace('ShiftLeft', 'Shift');
-const now = () => Date.now();
 const focusQuietly = (el: HTMLElement | null) => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus({ preventScroll: true }); } };
+const END: Record<GameId, [string, string]> = { invaders: ['The city holds', 'The city falls'], carrom: ['Board won', 'Board lost'], blockverse: ['Shift complete', 'Machine jammed'], serpent: ['Well grown', 'The grass goes quiet'], prism: ['Lights up', 'Last ball'] };
 
 export function Cabinet({ id, leg, beat }: { id: GameId; leg?: Leg; beat?: { score: number; by: string } | null }) {
   const meta = GAME[id], reduced = useReduced(), S = useStore(), { settings, difficulty } = S;
-  const [phase, setPhase] = useState<Phase>('brief'), [mode, setMode] = useState(meta.modes[0].id), [res, setRes] = useState<{ r: Result; o: Outcome | null } | null>(null), [share, setShare] = useState(false), [full, setFull] = useState(false), [err, setErr] = useState(false), [loading, setLoading] = useState(false);
-  const cv = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), game = useRef<BaseGame | null>(null), loop = useRef<Loop | null>(null), ph = useRef<Phase>('brief'), keys = useRef(settings.keys), caps = useRef<HTMLUListElement>(null), endAt = useRef(0), best = S.player.games[id].best;
+  const [phase, setPhase] = useState<Phase>('brief'), [mode, setMode] = useState(meta.modes[0].id), [res, setRes] = useState<{ r: Result; o: Outcome | null } | null>(null), [share, setShare] = useState(false), [full, setFull] = useState(false), [ready, setReady] = useState(false), [err, setErr] = useState(false), [flat, setFlat] = useState(false), [look, setLook] = useState(false), [tries, setTries] = useState(0);
+  const cv = useRef<HTMLCanvasElement>(null), ink = useRef<HTMLCanvasElement>(null), root = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null), caps = useRef<HTMLUListElement>(null);
+  const game = useRef<BaseGame | null>(null), Game = useRef<any>(null), world = useRef<World | null>(null), loop = useRef<Loop | null>(null), ph = useRef<Phase>('brief'), keys = useRef(settings.keys), endAt = useRef(0), hold = useRef(0), orbit = useRef<[number, number] | null>(null), best = S.player.games[id].best;
   const hud = useRef<Record<string, HTMLElement | null>>({}); const h = (k: string) => (el: HTMLElement | null) => { hud.current[k] = el; };
-  keys.current = settings.keys;
-  const diff = leg ? leg.difficulty ?? 1 : difficulty;
+  keys.current = settings.keys; const diff = leg ? leg.difficulty ?? 1 : difficulty, hudFace = id === 'prism' ? 'Bungee' : meta.face;
 
   const send = useCallback((e: PhaseEvent) => { const n = nextPhase(ph.current, e); if (n !== ph.current) { ph.current = n; setPhase(n); } return n; }, []);
+  const env = useCallback((q: number): GameEnv => ({ sfx: audio.sfx, quality: q, reduced, rng: Math.random }), [reduced]);
+  const make = useCallback((silent: boolean) => { const g: BaseGame = new Game.current({ mode, difficulty: diff, timeLimit: leg?.seconds ?? meta.modes.find((m) => m.id === mode)?.seconds }, silent ? { ...env(1), sfx: () => {} } : env(world.current?.stage.tier.density ?? 1)); const w = world.current; if (w) g.parts.sink = (...a) => w.burst(...a); return g; }, [mode, diff, leg, meta, env]);
+  const makeRef = useRef(make); makeRef.current = make;
+
   const paintHud = useCallback((g: BaseGame) => {
-    const put = (k: string, v: string) => { for (const n of [k, 'm-' + k]) { const el = hud.current[n]; if (el && el.textContent !== v) el.textContent = v; } };
+    const put = (k: string, v: string) => { const el = hud.current[k]; if (el && el.textContent !== v) el.textContent = v; };
     put('score', fmt(g.score)); put('combo', String(g.combo)); put('level', String(g.level)); put('lives', g.showLives ? (g.lives > 5 ? `${g.lives}` : '♥'.repeat(Math.max(0, g.lives))) : ''); put('note', g.note); put('time', g.timeLeft !== null ? clock(Math.ceil(g.timeLeft)) : clock(g.elapsed));
     if (beat) put('beat', g.score > beat.score ? 'Beaten!' : `${fmt(beat.score - g.score)} to go`);
   }, [beat]);
-
   const finish = useCallback((g: BaseGame) => {
-    loop.current?.stop(); send('finish'); audio.music(null);
-    const friendly = mode === 'two'; const r: Result = { game: id, mode, difficulty: diff, score: Math.floor(g.score), seconds: Math.round(g.elapsed), maxCombo: g.maxCombo, level: g.level, won: g.won, stats: { ...g.stats }, at: now(), tour: !!leg, friendly };
-    const o = leg?.booth ? null : S.record(r, leg?.seconds); if (o?.stamp) audio.sfx('stamp'); setRes({ r, o });
+    loop.current!.sim = false; send('finish'); audio.music(null); world.current?.fly('menu', 2.4);
+    const friendly = mode === 'two', r: Result = { game: id, mode, difficulty: diff, score: Math.floor(g.score), seconds: Math.round(g.elapsed), maxCombo: g.maxCombo, level: g.level, won: g.won, stats: { ...g.stats }, at: Date.now(), tour: !!leg, friendly };
+    const o = leg?.booth ? null : useStore.getState().record(r, leg?.seconds); if (o?.stamp) audio.sfx('stamp'); if (g.won || o?.newBest) world.current?.celebrate(); setRes({ r, o });
   }, [id, mode, diff, leg]);
+  const finishRef = useRef(finish); finishRef.current = finish; const hudRef = useRef(paintHud); hudRef.current = paintHud;
 
-  const start = useCallback(async () => {
-    audio.unlock(); setErr(false); setLoading(true); let G; try { G = (await meta.load()).default; await document.fonts?.ready; } catch { setErr(true); setLoading(false); return; } setLoading(false); if (!cv.current) return;
-    loop.current?.stop(); setRes(null); S.sawTutorial(id);
-    const low = settings.effects === 'low' || (settings.effects === 'auto' && (navigator.hardwareConcurrency ?? 8) <= 4), timeLimit = leg?.seconds ?? meta.modes.find((m) => m.id === mode)?.seconds;
-    const g = (game.current = new G({ mode, difficulty: diff, timeLimit }, { sfx: audio.sfx, quality: low ? 0.5 : 1, reduced, rng: Math.random })); if (import.meta.env.DEV) (window as any).__arcadia = g;
-    const c = cv.current.getContext('2d', { alpha: false })!; let tick = 0; endAt.current = 0;
-    const l = new Loop((dt) => g.step(dt), () => {
-      const el = cv.current; if (!el) return; const dpr = Math.min(low ? 1.25 : 2, devicePixelRatio || 1), w = Math.round(el.clientWidth * dpr), hh = Math.round(el.clientHeight * dpr); if (w && (el.width !== w || el.height !== hh)) { el.width = w; el.height = hh; }
-      c.setTransform(el.width / W, 0, 0, el.height / H, 0, 0); g.render(c); if (tick++ % 6 === 0) { paintHud(g); if (settings.effects === 'auto' && l.frameMs > 24 && g.parts.quality > 0.25) g.parts.quality *= 0.9; }
-      if (g.over) { endAt.current ||= performance.now(); if (performance.now() - endAt.current > (reduced ? 400 : 1300)) finish(g); }
-    });
-    loop.current = l; if (ph.current === 'brief') send('start'); else send('restart'); l.start(); audio.music(id); cv.current.focus({ preventScroll: true });
-  }, [meta, mode, diff, settings.effects, reduced, finish, leg, id]);
+  // Bring up the world once per game, graphics level or retry.
+  useEffect(() => {
+    let dead = false, w: World | null = null, l: Loop | null = null; setReady(false); setErr(false); const born = performance.now();
+    (async () => {
+      let mods; try { mods = await Promise.all([meta.load(), flat ? null : meta.world(), flat ? null : import('../world/stage'), document.fonts?.load(`40px "${meta.face}"`).catch(() => 0), document.fonts?.load('40px Bungee').catch(() => 0)]); } catch { if (!dead) setErr(true); return; }
+      if (dead || !cv.current) return; Game.current = mods[0].default;
+      if (mods[1] && mods[2]) { try { const lv = settings.effects === 'auto' ? mods[2].guessLevel() : settings.effects; w = new mods[1].default(new mods[2].Stage(cv.current, lv, settings.effects === 'auto'), reduced); await w.init(); } catch (e) { console.warn('3D is not available, using the flat version', e); w = null; if (!dead) setFlat(true); return; } if (dead) { w.dispose(); return; } world.current = w; }
+      if (ph.current === 'playing' || ph.current === 'paused') { if (game.current && w) { const q = w; game.current.parts.sink = (...a) => q.burst(...a); } } else { const g = (game.current = makeRef.current(true)); for (let i = 0; i < 260; i++) g.step(1 / 120); }
+      if (import.meta.env.DEV) (window as any).__world = w;
+      const c2 = flat ? cv.current.getContext('2d', { alpha: false }) : null, cx = ink.current?.getContext('2d') ?? null; let n = 0;
+      l = new Loop((dt) => { if (hold.current > 0) hold.current -= dt; else game.current?.step(dt); }, (dt) => {
+        const g = game.current; if (!g) return; const live = ph.current === 'playing', dpr = Math.min(2, devicePixelRatio || 1);
+        if (w) {
+          w.frame(g, ph.current === 'paused' ? dt * 0.25 : dt); w.stage.adapt(l!.frameMs); const el = ink.current;
+          if (el && cx) { const cw = el.clientWidth, ch = el.clientHeight; if (el.width !== Math.round(cw * dpr) || el.height !== Math.round(ch * dpr)) { el.width = Math.round(cw * dpr); el.height = Math.round(ch * dpr); } cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cw, ch); if (live && !w.flying) { const [a] = w.project(0, H / 2), [b] = w.project(W, H / 2); g.overlay(cx, (x, y) => w!.project(x, y), (b - a) / W, `"${hudFace}"`); } }
+        } else if (c2 && cv.current) { const el = cv.current, cw = Math.round(el.clientWidth * dpr), ch = Math.round(el.clientHeight * dpr); if (cw && (el.width !== cw || el.height !== ch)) { el.width = cw; el.height = ch; } c2.setTransform(el.width / W, 0, 0, el.height / H, 0, 0); g.render(c2); }
+        if (n++ % 6 === 0 && live) hudRef.current(g);
+        if (live && g.over) { endAt.current ||= performance.now(); if (performance.now() - endAt.current > (reduced ? 400 : 1300)) finishRef.current(g); }
+      });
+      l.sim = false; loop.current = l; if (import.meta.env.DEV) (window as any).__loop = l; layout(); l.start();
+      const wait = Math.max(0, (reduced ? 0 : 1100) - (performance.now() - born)); setTimeout(() => { if (dead) return; setReady(true); if (ph.current === 'playing') { w?.cut('play'); l!.sim = true; } else w?.fly('menu', 3); }, wait);
+    })();
+    return () => { dead = true; l?.stop(); if (world.current === w) world.current = null; w?.dispose(); };
+  }, [id, flat, settings.effects, reduced, tries]);
 
-  const pause = useCallback((hidden = false) => { if (ph.current !== 'playing' || game.current?.over) return; loop.current?.stop(); game.current?.releaseAll(); send(hidden ? 'hidden' : 'pause'); audio.suspend(); }, []);
-  const resume = useCallback(() => { audio.resume(); send('resume'); loop.current?.start(); cv.current?.focus({ preventScroll: true }); }, []);
+  // The scene slides out from behind the menu panel.
+  const layout = useCallback(() => { const w = world.current, p = panel.current, r = root.current; if (!w || !r) return; const wide = r.clientWidth > 900; w.side = wide && p ? (p.offsetWidth + 40) / 2 : 0; w.lift = !wide && p ? Math.min(p.offsetHeight, r.clientHeight * 0.8) / 2 : 0; w.margin = { x: 0.02, top: wide ? 0.03 : 0.1, bottom: wide ? 0.03 : matchMedia('(pointer: coarse)').matches ? (meta.pad ? 0.2 : 0.13) : 0.04 }; w.reframe(); }, [meta]);
+  useEffect(() => { layout(); const f = () => layout(); addEventListener('resize', f); return () => removeEventListener('resize', f); }, [phase, look, ready, full, layout]);
+
+  const start = useCallback(() => {
+    if (!Game.current || !loop.current) return; audio.unlock(); setRes(null); setLook(false); S.sawTutorial(id); const g = (game.current = make(false)); if (import.meta.env.DEV) (window as any).__arcadia = g; endAt.current = 0;
+    const again = ph.current !== 'brief'; if (ph.current === 'brief') send('start'); else send('restart'); const w = world.current; if (w) { w.fly('play', again ? 1 : 1.7); hold.current = reduced ? 0 : again ? 0.7 : 1.3; } loop.current.sim = true; audio.music(id); cv.current?.focus({ preventScroll: true });
+  }, [make, id, reduced]);
+  const pause = useCallback((hidden = false) => { if (ph.current !== 'playing' || game.current?.over) return; loop.current!.sim = false; game.current?.releaseAll(); send(hidden ? 'hidden' : 'pause'); audio.suspend(); }, []);
+  const resume = useCallback(() => { audio.resume(); send('resume'); if (loop.current) loop.current.sim = true; cv.current?.focus({ preventScroll: true }); }, []);
   const toggleFull = useCallback(() => { const el = root.current; if (!el) return; if (document.fullscreenElement) { void document.exitFullscreen(); return; } setFull((v) => { if (!v) el.requestFullscreen?.().catch(() => {}); return !v; }); }, []);
 
   useEffect(() => {
-    const onFs = () => { if (!document.fullscreenElement) setFull(false); };
-    const hide = () => { if (document.hidden) pause(true); }, blur = () => pause(true);
-    const act = (code: string) => (Object.keys(keys.current) as Action[]).find((a) => keys.current[a].includes(code));
-    const lit = (code: string, on: boolean) => caps.current?.querySelectorAll<HTMLElement>(`[data-k="${code}"]`).forEach((e) => e.classList.toggle('hit', on));
+    const onFs = () => { if (!document.fullscreenElement) setFull(false); }, hide = () => { if (document.hidden) pause(true); }, blur = () => pause(true);
+    const act = (code: string) => (Object.keys(keys.current) as Action[]).find((a) => keys.current[a].includes(code)), lit = (code: string, on: boolean) => caps.current?.querySelectorAll<HTMLElement>(`[data-k="${code}"]`).forEach((e) => e.classList.toggle('hit', on));
     const down = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement; if (t.closest?.('input,select,textarea,dialog') || e.metaKey || e.ctrlKey || e.altKey) return; lit(e.code, true);
       if (e.code === 'Escape' || e.code === 'KeyP') { if (ph.current === 'playing') { e.preventDefault(); pause(); } else if (ph.current === 'paused' && !e.repeat) { e.preventDefault(); resume(); } return; }
       if (e.code === 'KeyF' && !e.repeat) { toggleFull(); return; } if (e.code === 'KeyM' && !e.repeat) { S.setSettings({ muted: !useStore.getState().settings.muted }); return; }
       if (ph.current !== 'playing') return; if (t.closest?.('button,a') && (e.code === 'Space' || e.code === 'Enter')) return; const a = act(e.code); if (a) { e.preventDefault(); if (!e.repeat) game.current?.action(a, true); }
     };
-    const up = (e: KeyboardEvent) => { lit(e.code, false); const a = act(e.code); if (a) game.current?.action(a, false); };
+    const up = (e: KeyboardEvent) => { lit(e.code, false); const a = act(e.code); if (a && ph.current === 'playing') game.current?.action(a, false); };
     document.addEventListener('visibilitychange', hide); window.addEventListener('blur', blur); window.addEventListener('keydown', down); window.addEventListener('keyup', up); document.addEventListener('fullscreenchange', onFs);
     return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('blur', blur); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); document.removeEventListener('fullscreenchange', onFs); };
   }, [pause, resume, toggleFull]);
-  useEffect(() => () => { loop.current?.stop(); game.current = null; audio.resume(); audio.music(null); }, []);
+  useEffect(() => () => { game.current = null; audio.resume(); audio.music(null); }, []);
 
-  const at = (e: React.PointerEvent): [number, number] => { const r = cv.current!.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
-  const ptr = (k: 'down' | 'move' | 'up') => (e: React.PointerEvent) => { if (ph.current !== 'playing') return; if (k === 'down') { cv.current!.setPointerCapture(e.pointerId); } game.current?.pointer(k, ...at(e)); };
+  const at = (e: React.PointerEvent): [number, number] => { const r = cv.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return world.current ? world.current.unproject(x, y) : [(x / r.width) * W, (y / r.height) * H]; };
+  const ptr = (k: 'down' | 'move' | 'up') => (e: React.PointerEvent) => {
+    if (k === 'down') cv.current!.setPointerCapture(e.pointerId);
+    if (ph.current === 'playing') { if (hold.current <= 0) game.current?.pointer(k, ...at(e)); return; }
+    if (k === 'down') orbit.current = [e.clientX, e.clientY]; else if (k === 'up') orbit.current = null; else if (orbit.current) { world.current?.orbit(e.clientX - orbit.current[0], e.clientY - orbit.current[1]); orbit.current = [e.clientX, e.clientY]; }
+  };
   const TKey = ({ a, label, glyph, style }: { a: Action; label: string; glyph?: string; style?: React.CSSProperties }) => <button className="tkey" style={{ padding: '0 18px', ...style }} aria-label={label} onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.classList.add('held'); if (ph.current === 'playing') game.current?.action(a, true); }} onPointerUp={(e) => { e.currentTarget.classList.remove('held'); game.current?.action(a, false); }} onPointerCancel={(e) => { e.currentTarget.classList.remove('held'); game.current?.action(a, false); }}>{glyph ?? label}</button>;
-  const Tools = () => <div className="flex gap-1">{phase === 'playing' ? <button className="icon-btn" aria-label="Pause" onClick={() => pause()}><Glyph n="pause" /></button> : phase === 'paused' ? <button className="icon-btn" aria-label="Resume" onClick={resume}><Glyph n="play" /></button> : null}<button className="icon-btn" aria-label={settings.muted ? 'Turn sound on' : 'Mute'} aria-pressed={settings.muted} onClick={() => S.setSettings({ muted: !settings.muted })}><Glyph n={settings.muted ? 'mute' : 'sound'} /></button><button className="icon-btn" aria-label="Full screen" onClick={toggleFull}><Glyph n="full" /></button><button className="icon-btn" aria-label="Settings" onClick={() => { pause(); S.set({ dialog: 'settings' }); }}><Glyph n="gear" /></button></div>;
   const quit = () => { if (leg) leg.onQuit(); else go('/arcade'); };
-  const next = GAMES[(GAMES.findIndex((g) => g.id === id) + 1) % GAMES.length], win = res && ((res.o?.newBest && res.o.prevBest > 0) || res.o?.stamp || (res.r.won && !leg)), noLives = id === 'carrom' || id === 'blockverse';
-  const g0 = meta.steps;
+  const next = GAMES[(GAMES.findIndex((g) => g.id === id) + 1) % GAMES.length], win = res && ((res.o?.newBest && res.o.prevBest > 0) || res.o?.stamp || (res.r.won && !leg)), noLives = id === 'carrom' || id === 'blockverse', playing = phase === 'playing', won = !!res && ((res.r.stats.wins ?? 0) > 0 || (res.r.won && id !== 'carrom'));
 
-  return <div ref={root} className={`cab ${full ? 'full' : ''} ${meta.pad ? '' : 'nopad'}`} style={{ '--g': meta.color, '--g-deep': meta.deep } as any}>
-    <aside className="side hud" style={{ justifySelf: 'end', width: 210 }}>
-      <button className="btn small mb-7" onClick={quit}><Glyph n="back" size={18} />{leg ? 'Quit' : 'Arcade'}</button>
-      <dl><dt>Score</dt><dd className="big" ref={h('score')}>0</dd>{!leg && <><dt>Best</dt><dd>{fmt(best)}</dd></>}{beat && <><dt>{beat.by}’s {fmt(beat.score)}</dt><dd ref={h('beat')}>{fmt(beat.score)} to go</dd></>}<dt>Time</dt><dd ref={h('time')}>0:00</dd><dt>Chain</dt><dd ref={h('combo')}>0</dd></dl>
-    </aside>
-    <div style={{ minWidth: 0 }}>
-      <div className="mobile-hud hud mb-3"><button className="icon-btn" aria-label="Leave" onClick={quit}><Glyph n="back" /></button><div className="px text-3xl" ref={h('m-score')}>0</div><div className="px muted" ref={h('m-time')} /><div className="px" style={{ color: meta.color }} ref={h('m-lives')} /><div className="ml-auto"><Tools /></div></div>
-      <div className="screen">
-        <canvas ref={cv} className="game" tabIndex={0} width={W} height={H} role="application" aria-label={`${meta.name} game screen. ${meta.keys.map(([a, t]) => `${settings.keys[a].map(keyName).join(' or ')}: ${t}`).join('. ')}`} onPointerDown={ptr('down')} onPointerMove={ptr('move')} onPointerUp={ptr('up')} onPointerCancel={ptr('up')} style={{ background: meta.deep }} />
-        {phase === 'brief' && <div className="over"><div><Icon id={id} size={52} /><h1 className="text-[34px] mt-3">{meta.name}</h1><p className="muted mt-2">{leg ? `${meta.place}, stop ${leg.index + 1} of ${leg.total}. ${leg.seconds} seconds.` : ''}</p>{beat && <p className="mt-3" style={{ color: '#ffd98a' }}>Beat {beat.by}: {fmt(beat.score)}</p>}</div>
-          {!leg && <div className="mt-5 grid gap-2" role="radiogroup" aria-label="Mode">{meta.modes.map((m) => <button key={m.id} role="radio" aria-checked={mode === m.id} className={`btn small ${mode === m.id ? 'on' : ''}`} style={{ justifyContent: 'space-between' }} onClick={() => setMode(m.id)}><span>{m.name}</span></button>)}</div>}
-          {!leg && mode !== 'two' && <div className="flex gap-2 mt-3" role="radiogroup" aria-label="Difficulty">{DIFFICULTY.map((d, i) => <button key={d} role="radio" aria-checked={difficulty === i} className={`btn small flex-1 ${difficulty === i ? 'on' : ''}`} onClick={() => S.set({ difficulty: i as 0 | 1 | 2 })}>{d}</button>)}</div>}
-          <Tutorial steps={g0} />
-          <div className="mt-5"><button className="btn go w-full" ref={focusQuietly} disabled={loading} onClick={start}>{loading ? 'Loading' : 'Start'}</button>{err && <p className="mt-3" role="alert">The game did not download. Check your connection and press Start again.</p>}</div></div>}
-        {phase === 'paused' && <div className="over" role="dialog" aria-label="Paused"><h2 className="text-4xl">Paused</h2><div className="grid gap-3 mt-7"><button className="btn go" autoFocus onClick={resume}>Resume</button>{!leg && <button className="btn" onClick={() => { audio.resume(); void start(); }}>Restart</button>}<button className="btn" onClick={() => S.set({ dialog: 'settings' })}>Settings</button><button className="btn" onClick={quit}>{leg ? 'Quit' : 'Quit'}</button></div></div>}
-        {phase === 'over' && res && <div className="over" aria-live="polite">{win && <Confetti />}
-          <div><h2 className="text-[32px]" style={{ color: win ? '#ffd98a' : undefined }}>{res.r.friendly ? 'Good game' : (res.r.stats.wins ?? 0) > 0 ? 'Board won' : res.o?.newBest ? (res.o.prevBest > 0 ? 'New record' : 'On the board') : res.r.won ? 'Time' : 'Game over'}</h2><div className="text-[84px] leading-none mt-3">{<Counter to={res.r.score} />}</div>
-            {res.o && !res.r.friendly && <p className="muted mt-3"><b className="text-white">{res.o.norm}</b> of 1,000</p>}{res.r.friendly && <p className="muted mt-3">Not ranked</p>}</div>
-          <div className="px flex flex-wrap gap-x-6 gap-y-1 mt-4 text-lg">{res.r.maxCombo > 1 && <span>Best chain {res.r.maxCombo}</span>}<span>Level {res.r.level}</span><span>{clock(res.r.seconds)}</span>{res.o && <span style={{ color: '#7dffc9' }}>+{res.o.xp} XP</span>}</div>
-          {res.o?.stamp && <div className="mt-4 flex items-center gap-4 p-3" style={{ background: '#efe6cf', color: '#2b2347' }}><Stamp id={id} at={res.r.at} size={118} animate /><p className="font-semibold">Passport stamped</p></div>}
-          {leg ? <button className="btn go mt-6" autoFocus onClick={() => leg.onDone(res.r, res.o)}>{leg.index + 1 < leg.total ? 'Travel on' : 'Result'}</button> : <div className="grid gap-3 mt-6"><button className="btn go" autoFocus onClick={start}>Play again</button><div className="grid grid-cols-2 gap-3"><button className="btn small" onClick={() => setShare(true)}>Challenge</button><button className="btn small" onClick={() => send('brief')}>Change mode</button><button className="btn small" onClick={() => go('/passport/' + id)}>Story</button><button className="btn small" onClick={() => go('/play/' + next.id)}>Next</button></div></div>}
-        </div>}
-      </div>
-    </div>
-    <aside className="side" style={{ width: 230 }}><div className="hud"><dl><dt>Level</dt><dd ref={h('level')}>1</dd>{!noLives && <><dt>Lives</dt><dd ref={h('lives')} style={{ color: meta.color, minHeight: 40 }}>♥♥♥</dd></>}<dt>Now</dt><dd ref={h('note')} style={{ fontSize: 24, minHeight: 54 }}>Ready</dd></dl></div><Tools /><ul ref={caps} className="mt-5 grid gap-2 text-[13px] muted">{meta.keys.map(([a, t]) => <li key={a} className="flex gap-2 items-center"><span className="kbd" data-k={settings.keys[a][0]}>{keyName(settings.keys[a][0])}</span>{t}</li>)}<li className="flex gap-2 items-center"><span className="kbd">P</span>Pause</li></ul></aside>
-    <div className={`touch ${settings.leftHanded ? 'left' : ''}`}>{phase === 'playing' && <>{meta.pad ? <div className="dpad"><span /><TKey a="up" label="Up" glyph="▲" style={{ padding: 0 }} /><span /><TKey a="left" label="Left" glyph="◀" style={{ padding: 0 }} /><TKey a="down" label="Down" glyph="▼" style={{ padding: 0 }} /><TKey a="right" label="Right" glyph="▶" style={{ padding: 0 }} /></div> : <p className="muted text-sm">{id === 'carrom' ? 'Pull back, then let go' : 'Drag to move'}</p>}<div className="flex gap-2 flex-wrap justify-end">{meta.touch.map((t) => <TKey key={t.a} {...t} />)}</div></>}</div>
+  return <div ref={root} className={`cab ${full ? 'full' : ''} ${flat ? 'flat' : ''}`} data-world={id} data-phase={phase} style={{ '--g': meta.color, '--g-deep': meta.deep, '--face': `"${meta.face}"`, '--hud': `"${hudFace}"` } as any}>
+    <canvas key={`${flat}-${settings.effects}-${tries}-${reduced}`} ref={cv} className="game" tabIndex={0} role="application" aria-label={`${meta.name}. ${meta.keys.map(([a, t]) => `${settings.keys[a].map(keyName).join(' or ')}: ${t}`).join('. ')}`} onPointerDown={ptr('down')} onPointerMove={ptr('move')} onPointerUp={ptr('up')} onPointerCancel={ptr('up')} />
+    {!flat && <canvas ref={ink} className="ink" aria-hidden="true" />}
+    <div className="vig" aria-hidden="true" />
+
+    <div className="cab-top"><button className="round" aria-label={leg ? 'Leave the tour' : 'Back to the arcade'} onClick={quit}><Glyph n="back" /></button><div className="ml-auto flex gap-2">{playing && <button className="round" aria-label="Pause" onClick={() => pause()}><Glyph n="pause" /></button>}{phase === 'paused' && <button className="round" aria-label="Resume" onClick={resume}><Glyph n="play" /></button>}<button className="round" aria-label={settings.muted ? 'Turn sound on' : 'Mute'} aria-pressed={settings.muted} onClick={() => S.setSettings({ muted: !settings.muted })}><Glyph n={settings.muted ? 'mute' : 'sound'} /></button><button className="round" aria-label="Full screen" onClick={toggleFull}><Glyph n="full" /></button><button className="round" aria-label="Settings" onClick={() => { pause(); S.set({ dialog: 'settings' }); }}><Glyph n="gear" /></button></div></div>
+
+    <dl className="hud hud-l" hidden={!playing && phase !== 'paused'}><div className="hud-main"><dt>Score</dt><dd className="big" ref={h('score')}>0</dd></div>{!leg && <div className="opt"><dt>Best</dt><dd>{fmt(best)}</dd></div>}{beat && <div><dt>{beat.by}</dt><dd ref={h('beat')}>{fmt(beat.score)}</dd></div>}<div><dt>Time</dt><dd ref={h('time')}>0:00</dd></div></dl>
+    <dl className="hud hud-r" hidden={!playing && phase !== 'paused'}><div className="opt"><dt>Level</dt><dd ref={h('level')}>1</dd></div>{!noLives && <div><dt>Lives</dt><dd ref={h('lives')}>♥♥♥</dd></div>}<div className="opt"><dt>Chain</dt><dd ref={h('combo')}>0</dd></div><div className="opt note"><dt className="sr">Status</dt><dd ref={h('note')} /></div></dl>
+
+    {phase === 'brief' && !look && <div ref={panel} className="menu"><Icon id={id} size={40} /><h1>{meta.name}</h1><p className="where">{leg ? `${meta.place}, stop ${leg.index + 1} of ${leg.total}. ${leg.seconds} seconds.` : `${meta.country}, ${meta.year.toLowerCase()}`}</p>{beat && <p className="where">Beat {beat.by}: {fmt(beat.score)}</p>}
+      {!leg && <div className="seg" role="radiogroup" aria-label="Mode">{meta.modes.map((m) => <button key={m.id} role="radio" aria-checked={mode === m.id} onClick={() => setMode(m.id)}>{m.name}</button>)}</div>}
+      {!leg && mode !== 'two' && <div className="seg" role="radiogroup" aria-label="Difficulty">{DIFFICULTY.map((d, i) => <button key={d} role="radio" aria-checked={difficulty === i} onClick={() => S.set({ difficulty: i as 0 | 1 | 2 })}>{d}</button>)}</div>}
+      <Tips steps={meta.steps} /><button className="play" ref={focusQuietly} disabled={!ready} onClick={start}>Start</button>
+      {!flat && <button className="ghosty" onClick={() => setLook(true)}>Look around</button>}
+      <ul ref={caps} className="keys">{meta.keys.map(([a, t]) => <li key={a}><kbd data-k={settings.keys[a][0]}>{keyName(settings.keys[a][0])}</kbd>{t}</li>)}</ul></div>}
+    {phase === 'brief' && look && <button className="play look" ref={focusQuietly} onClick={() => setLook(false)}>Done</button>}
+    {phase === 'paused' && <div className="menu mid" role="dialog" aria-label="Paused"><h2>Paused</h2><button className="play" ref={focusQuietly} onClick={resume}>Resume</button>{!leg && <button className="ghosty" onClick={() => { audio.resume(); start(); }}>Restart</button>}<button className="ghosty" onClick={() => S.set({ dialog: 'settings' })}>Settings</button><button className="ghosty" onClick={quit}>Quit</button></div>}
+    {phase === 'over' && res && <div ref={panel} className="menu" aria-live="polite">{win && flat && <Confetti />}<h2>{res.r.friendly ? 'Good game' : id === 'carrom' && !won && res.r.won ? 'Time' : END[id][won ? 0 : 1]}</h2>{res.o?.newBest && <p className="where">{res.o.prevBest ? 'New record' : 'First score'}</p>}<div className="total"><Counter to={res.r.score} /></div>
+      <p className="where">{res.o && !res.r.friendly && <><b>{res.o.norm}</b> of 1,000. +{res.o.xp} XP</>}{res.r.friendly && 'Not ranked'}</p>
+      {res.o?.stamp && <div className="stamped"><Stamp id={id} at={res.r.at} size={104} animate /><span>Passport stamped</span></div>}
+      {leg ? <button className="play" ref={focusQuietly} onClick={() => leg.onDone(res.r, res.o)}>{leg.index + 1 < leg.total ? 'Travel on' : 'Result'}</button> : <><button className="play" ref={focusQuietly} onClick={start}>Play again</button><div className="pairs"><button className="ghosty" onClick={() => setShare(true)}>Challenge</button><button className="ghosty" onClick={() => send('brief')}>Menu</button><button className="ghosty" onClick={() => go('/passport/' + id)}>Story</button><button className="ghosty" onClick={() => go('/play/' + next.id)}>Next</button></div></>}</div>}
+
+    <div className={`touch ${settings.leftHanded ? 'left' : ''}`}>{playing && <>{meta.pad ? <div className="dpad"><span /><TKey a="up" label="Up" glyph="▲" style={{ padding: 0 }} /><span /><TKey a="left" label="Left" glyph="◀" style={{ padding: 0 }} /><TKey a="down" label="Down" glyph="▼" style={{ padding: 0 }} /><TKey a="right" label="Right" glyph="▶" style={{ padding: 0 }} /></div> : <span />}<div className="flex gap-2 flex-wrap justify-end">{meta.touch.map((t) => <TKey key={t.a} {...t} />)}</div></>}</div>
+    <Portal id={id} open={ready} error={err} onRetry={() => setTries((n) => n + 1)} />
     {share && res && <ShareDialog onClose={() => setShare(false)} data={{ icon: id, title: meta.name, big: fmt(res.r.score), unit: 'points', line: `${DIFFICULTY[res.r.difficulty]}, best chain ${res.r.maxCombo}, ${clock(res.r.seconds)}`, color: meta.color, link: challengeLink(id, res.r.score, S.player.name), text: `I scored ${fmt(res.r.score)} in ${meta.name} on ARCADIA. Your turn:` }} />}
   </div>;
 }
-function Tutorial({ steps }: { steps: { title: string; text: string }[] }) {
+function Tips({ steps }: { steps: { title: string; text: string }[] }) {
   const [i, set] = useState(0), s = steps[i];
-  return <div className="mt-5 p-4" style={{ background: 'var(--deep)' }}><div className="flex justify-between items-start gap-3" aria-live="polite"><div><h3 className="text-lg">{s.title}</h3><p className="text-[15px] mt-2 muted">{s.text}</p></div><button className="btn small" style={{ background: 'var(--raise)', flex: 'none' }} aria-label={`Tip ${i + 1} of ${steps.length}. Next tip`} onClick={() => set((i + 1) % steps.length)}>{i + 1}/{steps.length}</button></div>
-    </div>;
+  return <button className="tips" onClick={() => set((i + 1) % steps.length)} aria-label={`Tip ${i + 1} of ${steps.length}: ${s.title}. ${s.text} Next tip`}><b>{s.title}</b><span>{s.text}</span><i aria-hidden="true">{steps.map((_, k) => <u key={k} className={k === i ? 'on' : ''} />)}</i></button>;
 }
