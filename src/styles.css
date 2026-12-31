@@ -56,7 +56,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (max-width: 900px) {
   .nav { backdrop-filter: none; background: var(--ink); } /* a filter here would trap the fixed bar */
   body:has(.cab) .nav-links { display: none; }
-  .nav-links { position: fixed; inset: auto 0 0 0; background: var(--deep); display: flex; justify-content: space-around; z-index: 40; border-top: 2px solid var(--raise); padding-bottom: env(safe-area-inset-bottom); }
+  .nav-links { margin: 0 !important; position: fixed; inset: auto 0 0 0; background: var(--deep); display: flex; justify-content: space-around; z-index: 40; border-top: 2px solid var(--raise); padding-bottom: env(safe-area-inset-bottom); }
   .nav a.link { font-size: 13px; padding: 14px 6px 11px; min-height: 48px; }
   .page { padding-bottom: 76px; }
 }
