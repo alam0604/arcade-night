@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
 import { link } from '../ui/router';
-const Part = ({ h, children }: { h: string; children: ReactNode }) => <section className="grid lg:grid-cols-[1fr_1.7fr] gap-x-12 gap-y-4 mt-16"><h2 className="text-3xl">{h}</h2><div className="grid gap-4 max-w-[68ch]">{children}</div></section>;
-const Node = ({ x, y, w, t, s, c }: { x: number; y: number; w: number; t: string; s: string; c: string }) => <g><rect x={x} y={y} width={w} height="62" fill="var(--raise)" /><rect x={x} y={y} width="6" height="62" fill={c} /><text x={x + 20} y={y + 27} fill="var(--text)" fontWeight="600" fontSize="16">{t}</text><text x={x + 20} y={y + 48} fill="var(--muted)" fontSize="13">{s}</text></g>;
+const Part = ({ h, children }: { h: string; children: ReactNode }) => <section className="grid lg:grid-cols-[1fr_1.7fr] gap-x-12 gap-y-4 mt-8"><h2 className="text-xl">{h}</h2><div className="grid gap-4 max-w-[68ch]">{children}</div></section>;
 export function About() {
-  return <div className="wrap py-14"><h1 className="text-[clamp(36px,6vw,80px)]">About ARCADIA</h1><p className="text-xl mt-6">Five games from five places, joined into one trip.</p>
-    <Part h="Inspiration"><p>A wooden board in South Asia and a cabinet in Tokyo lead to the same words: one more go.</p></Part>
-    <Part h="Culture"><p>Games anyone can share across countries and generations, each with its true story.</p></Part>
-    <Part h="What is new"><p>One fair score across five games, a passport with sources, and a <a {...link('/booth')}>booth mode</a> for events.</p></Part>
-    <section className="mt-16"><h2 className="text-3xl mb-6">Architecture</h2><div style={{ overflowX: 'auto' }}><svg viewBox="0 0 960 330" style={{ minWidth: 700, width: '100%', fontFamily: 'Sora Variable' }} role="img" aria-label="Architecture: React pages load one game module on demand into the cabinet. The cabinet drives a fixed-step loop. Results pass through pure progression rules into a store saved in the browser."><g stroke="var(--b)" strokeWidth="2" fill="none"><path d="M230 51h80M540 51h80M425 82v52M425 196v52M540 165h80M770 196v52M310 279h-80M620 279h-80" /></g><Node x={0} y={20} w={230} t="Pages" s="React, hash router" c="#8b5cff" /><Node x={310} y={20} w={230} t="Cabinet" s="Phase machine, input, HUD" c="#3df0ff" /><Node x={620} y={20} w={300} t="Game modules" s="Five classes, loaded on demand" c="#ff3d9a" /><Node x={310} y={134} w={230} t="Loop" s="120 Hz step, one draw a frame" c="#2be8a0" /><Node x={620} y={134} w={300} t="Shared engine" s="Collision, particle pool, synth audio" c="#2be8a0" /><Node x={310} y={248} w={230} t="Progression rules" s="Pure functions, unit-tested" c="#ffd98a" /><Node x={0} y={248} w={230} t="Store" s="Zustand, saved in the browser" c="#ffd98a" /><Node x={620} y={248} w={300} t="Bots" s="Play whole games in the test suite" c="#ff8a3d" /></svg></div></section>
-    <Part h="Performance"><p>Fixed 120 Hz simulation outside React, pooled objects, and games that load only when opened.</p></Part>
-    <Part h="Accessibility"><p>Remappable keys, reduced motion, touch controls, and shapes as well as colour. Not yet playable with a screen reader.</p></Part>
-    <Part h="Next"><p>More games, and online rankings with server-checked scores.</p></Part>
-    <Part h="Credits"><p>Map: Natural Earth. Type: Bungee, Jersey 10, Sora. An independent tribute, not affiliated with the original makers.</p></Part></div>;
+  return <div className="wrap py-14"><h1 className="text-[clamp(26px,4.2vw,50px)]">About</h1><p className="text-xl mt-6">Five games from five places, joined into one trip.</p>
+    <Part h="Inspiration"><p>One more go, in every language.</p></Part>
+    <Part h="Culture"><p>Games shared across countries and generations.</p></Part>
+    <Part h="What is new"><p>One fair score, a passport, and <a {...link('/booth')}>booth mode</a>.</p></Part>
+    <Part h="Built with"><p>React, TypeScript and Canvas. No image or audio files.</p></Part>
+    <Part h="Performance"><p>120 Hz simulation. Games load on demand.</p></Part>
+    <Part h="Accessibility"><p>Remappable keys, reduced motion, touch. No screen reader play yet.</p></Part>
+    <Part h="Next"><p>More games, online rankings.</p></Part>
+    <Part h="Credits"><p>Natural Earth, Bungee, Jersey 10, Sora. Not affiliated with the original makers.</p></Part></div>;
 }
