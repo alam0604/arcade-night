@@ -1,5 +1,5 @@
 import { ENDLESS } from './data/edition';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, LazyMotion, MotionConfig, domMax, m } from 'framer-motion';
 import { audio } from './engine/audio';
 import { GAME, type GameId } from './data/games';
@@ -15,10 +15,11 @@ import { Passport } from './pages/Passport';
 import { Ranks } from './pages/Ranks';
 import { Profile } from './pages/Profile';
 import { About } from './pages/About';
+const Sanctuary = lazy(() => import('./pages/Sanctuary'));
 
 const CODE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
 const seen = () => { try { return sessionStorage.getItem('arcadia-loaded') === '1'; } catch { return false; } };
-const TITLE: Record<string, string> = { arcade: 'Arcade', tour: 'World tour', passport: 'Passport', ranks: 'Rankings', profile: 'Profile', about: 'About', booth: 'Booth' };
+const TITLE: Record<string, string> = { arcade: 'Arcade', tour: 'World tour', passport: 'Passport', ranks: 'Rankings', profile: 'Profile', about: 'About', booth: 'Booth', sanctuary: 'Sanctuary' };
 
 export default function App() {
   const { page: asked, arg, params } = useRoute(), page = ENDLESS && (asked === 'tour' || asked === 'booth') ? 'arcade' : asked, S = useStore(), reduced = useReduced(), s = S.settings, [loading, setLoading] = useState(() => !seen() && page !== 'booth'), main = useRef<HTMLElement>(null), first = useRef(true);
@@ -34,14 +35,14 @@ export default function App() {
   }, []);
   const game = page === 'play' && arg in GAME ? (arg as GameId) : null;
   useEffect(() => { document.title = `${game ? GAME[game].name + ' | ' : TITLE[page] ? TITLE[page] + ' | ' : ''}ARCADIA${ENDLESS ? ' Endless' : ''}`; if (first.current) first.current = false; else main.current?.focus({ preventScroll: true }); }, [page, game]);
-  const beat = +(params.get('beat') ?? 0) > 0 ? { score: Math.min(1e9, +params.get('beat')!), by: (params.get('by') ?? 'A friend').slice(0, 16) } : null;
-  const view = game ? <Cabinet key={game} id={game} beat={beat} /> : page === 'arcade' ? <Arcade /> : page === 'tour' ? <Tour /> : page === 'passport' ? <Passport focus={arg} /> : page === 'ranks' ? <Ranks /> : page === 'profile' ? <Profile /> : page === 'about' ? <About /> : page === 'booth' ? <Booth /> : page === '' ? <Home /> : <div className="wrap py-28"><h1 className="text-5xl">No machine here</h1><p className="mt-4 mb-7">That address does not match anything in the arcade.</p><button className="btn go" onClick={() => go('/arcade')}>Go to the arcade</button></div>;
+  const beat = +(params.get('beat') ?? 0) > 0 ? { score: Math.min(1e9, +params.get('beat')!), by: (params.get('by') ?? 'A friend').slice(0, 16), mode: params.get('mode') ?? undefined } : null;
+  const view = game ? <Cabinet key={game} id={game} beat={beat} /> : page === 'arcade' ? <Arcade /> : page === 'tour' ? <Tour /> : page === 'passport' ? <Passport focus={arg} /> : page === 'ranks' ? <Ranks /> : page === 'profile' ? <Profile /> : page === 'sanctuary' ? <Suspense fallback={null}><Sanctuary /></Suspense> : page === 'about' ? <About /> : page === 'booth' ? <Booth /> : page === '' ? <Home /> : <div className="wrap py-28"><h1 className="text-5xl">No machine here</h1><p className="mt-4 mb-7">That address does not match anything in the arcade.</p><button className="btn go" onClick={() => go('/arcade')}>Go to the arcade</button></div>;
   const booth = page === 'booth';
   return <MotionConfig reducedMotion={reduced ? 'always' : 'never'}><LazyMotion features={domMax} strict>
     {loading && <Loader onDone={() => { try { sessionStorage.setItem('arcadia-loaded', '1'); } catch { /* fine */ } setLoading(false); }} />}
     <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
     {!booth && <Nav page={page} />}
-    <main id="main" ref={main} tabIndex={-1} className={booth ? '' : 'page'} style={{ outline: 'none' }}><AnimatePresence mode="wait" initial={false}><m.div key={game ?? page} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>{view}{!game && !booth && page !== 'tour' && <Footer />}</m.div></AnimatePresence></main>
+    <main id="main" ref={main} tabIndex={-1} className={booth ? '' : 'page'} style={{ outline: 'none' }}><AnimatePresence mode="wait" initial={false}><m.div key={game ?? page} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>{view}{!game && !booth && page !== 'tour' && page !== 'sanctuary' && <Footer />}</m.div></AnimatePresence></main>
     <Toasts />{S.dialog === 'settings' && <Settings />}{S.dialog === 'profile' && <ProfileDialog />}{!loading && !S.onboarded && page !== '' && !booth && !S.dialog && !beat && <ProfileDialog first />}
   </LazyMotion></MotionConfig>;
 }

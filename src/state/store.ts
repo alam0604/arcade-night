@@ -2,13 +2,14 @@ import { ENDLESS } from '../data/edition';
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import type { Action } from '../engine/base';
+import { buy, emptyGarden, openSky, place, readGarden, remove, starsLeft, type DecoId, type Garden, type SkyId } from '../data/garden';
 import type { Ambience } from '../engine/audio';
 import { GAMES, type GameId } from '../data/games';
-import { ACHIEVEMENTS, addEntry, applyResult, grantAchievements, levelOf, newPlayer, type BoardEntry, type Outcome, type Player, type Result, type TourRecord, legPar } from './progression';
+import { ACHIEVEMENTS, addEntry, applyResult, grantAchievements, levelOf, newPlayer, type BoardEntry, type Outcome, type Player, type Result, type TourRecord, legPar, ranked } from './progression';
 
 export type KeyMap = Record<Action, string[]>;
-export const DEFAULT_KEYS: KeyMap = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], fire: ['Space', 'Enter'], alt: ['KeyC', 'ShiftLeft'], special: ['KeyX', 'KeyZ'] };
-export interface Settings { master: number; sfx: number; music: number; ambienceVol: number; ambience: Ambience; muted: boolean; motion: 'auto' | 'reduced' | 'full'; effects: 'auto' | 'low' | 'medium' | 'high'; leftHanded: boolean; keys: KeyMap }
+export const DEFAULT_KEYS: KeyMap = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], fire: ['Space', 'Enter'], alt: ['KeyC', 'ShiftLeft'], special: ['KeyX', 'KeyZ'], boost: ['KeyE'], ult: ['KeyR'], swap: ['KeyQ'] };
+export interface Settings { master: number; sfx: number; music: number; ambienceVol: number; ambience: Ambience; muted: boolean; motion: 'auto' | 'reduced' | 'full'; effects: 'auto' | 'low' | 'medium' | 'high'; leftHanded: boolean; haptics: boolean; keys: KeyMap }
 export const THEMES = [
   { id: 'midnight', name: 'Midnight', how: 'Yours from the start', c: ['#0b0824', '#8b5cff', '#3df0ff', '#ff3d9a'] },
   { id: 'sakura', name: 'Night Sakura', how: ENDLESS ? 'Earn 339 XP' : 'Reach level 3', c: ['#230a24', '#ff6fae', '#ffd1e3', '#b98cff'] },
@@ -23,6 +24,7 @@ interface State {
   player: Player; board: BoardEntry[]; settings: Settings; theme: string; secret: boolean; onboarded: boolean; tutorials: Partial<Record<GameId, boolean>>; difficulty: 0 | 1 | 2;
   /** Chosen blade, bird, scene and so on, keyed by game and slot. */
   picks: Record<string, string>;
+  garden: Garden; gardenBuy: (k: DecoId) => string | null; gardenMove: (id: string, x: number, y: number) => void; gardenRemove: (id: string) => void; gardenSky: (id: SkyId) => boolean;
   toasts: Toast[]; dialog: null | 'settings' | 'profile';
   record: (r: Result, legSeconds?: number) => Outcome;
   finishTour: (t: TourRecord) => void;
@@ -43,26 +45,29 @@ export const safeStorage: StateStorage = {
   setItem: (k, v) => { memory.set(k, v); try { localStorage.setItem(k, v); } catch { /* memory copy is enough for this visit */ } },
   removeItem: (k) => { memory.delete(k); try { localStorage.removeItem(k); } catch { /* same */ } },
 };
-const settings0: Settings = { master: 0.8, sfx: 0.9, music: 0.5, ambienceVol: 0.4, ambience: 'off', muted: false, motion: 'auto', effects: 'auto', leftHanded: false, keys: DEFAULT_KEYS };
+const settings0: Settings = { master: 0.8, sfx: 0.9, music: 0.5, ambienceVol: 0.4, ambience: 'off', muted: false, motion: 'auto', effects: 'auto', leftHanded: false, haptics: true, keys: DEFAULT_KEYS };
 let toastId = 1;
 
 /** Rebuild any missing fields, so a save from an older version still opens. */
 export function mergeSave(saved: any, cur: State): State {
   if (!saved || typeof saved !== 'object') return cur;
-  const base = newPlayer(saved.player?.id ?? cur.player.id), p = { ...base, ...(saved.player ?? {}) };
+  const base = newPlayer(saved.player?.id ?? cur.player.id), p: Player = { ...base, ...(saved.player ?? {}) };
   p.games = Object.fromEntries(GAMES.map((g) => [g.id, { ...base.games[g.id], ...(saved.player?.games?.[g.id] ?? {}) }])) as Player['games'];
   const known = (o: any) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => GAMES.some((g) => g.id === k)));
   p.stamps = known(p.stamps); p.postcards = known(p.postcards); p.achievements = Object.fromEntries(Object.entries(p.achievements).filter(([k]) => ACHIEVEMENTS.some((a) => a.id === k)));
-  return { ...cur, ...saved, picks: saved.picks ?? {}, player: p, board: (Array.isArray(saved.board) ? saved.board : []).filter((e: BoardEntry) => e.board === 'tour' || e.board === 'booth' || GAMES.some((g) => g.id === e.board)), settings: { ...settings0, ...(saved.settings ?? {}), keys: { ...DEFAULT_KEYS, ...(saved.settings?.keys ?? {}) } } };
+  // Flights from before the one-point scale keep their place, divided by ten, in a list of their own.
+  const ten = (n: number) => Math.round(n / 10), past = saved.player && saved.player.flight !== 2; p.modes = p.modes ?? {}; p.flight = 2;
+  if (past) { const w = p.games.wings; p.games.wings = { ...w, best: ten(w.best), history: w.history.map((q: any) => ({ ...q, score: ten(q.score) })) }; if (w.best) p.modes['wings:before'] = { best: ten(w.best), plays: w.plays }; if (Array.isArray(saved.board)) saved = { ...saved, board: saved.board.map((e: BoardEntry) => (e.board === 'wings' ? { ...e, score: ten(e.score), mode: 'before' } : e)) }; }
+  return { ...cur, ...saved, picks: saved.picks ?? {}, garden: readGarden(saved.garden), player: p, board: (Array.isArray(saved.board) ? saved.board : []).filter((e: BoardEntry) => e.board === 'tour' || e.board === 'booth' || GAMES.some((g) => g.id === e.board)), settings: { ...settings0, ...(saved.settings ?? {}), keys: { ...DEFAULT_KEYS, ...(saved.settings?.keys ?? {}) } } };
 }
 
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
-      player: newPlayer(uid()), board: [], settings: settings0, theme: 'midnight', secret: false, onboarded: false, tutorials: {}, difficulty: 1, picks: {}, toasts: [], dialog: null,
+      player: newPlayer(uid()), board: [], settings: settings0, theme: 'midnight', secret: false, onboarded: false, tutorials: {}, difficulty: 1, picks: {}, garden: emptyGarden(), toasts: [], dialog: null,
       record: (r, legSeconds) => {
         const { player, out } = applyResult(get().player, r, new Date(r.at), legSeconds ? legPar(r.game, legSeconds) : undefined);
-        const board = r.score <= 0 || r.tour ? get().board : addEntry(get().board, { id: uid(), player: player.id, name: player.name, avatar: player.avatar, board: r.game, score: r.score, norm: out.norm, at: r.at });
+        const board = r.score <= 0 || r.tour || !ranked(r.game, r.mode) ? get().board : addEntry(get().board, { id: uid(), player: player.id, name: player.name, avatar: player.avatar, board: r.game, score: r.score, norm: out.norm, at: r.at, mode: r.mode });
         set({ player, board }); announce(out, r.game === 'slice' || r.game === 'wings'); return out;
       },
       finishTour: (t) => {
@@ -72,6 +77,10 @@ export const useStore = create<State>()(
         got.forEach((a) => get().toast({ kind: 'badge', title: a.name, text: a.text, icon: a.icon }));
       },
       boothEntry: (initials, total) => { const id = uid(); set({ board: addEntry(get().board, { id, player: id, name: initials, avatar: (Math.random() * 8) | 0, board: 'booth', score: total, norm: total, at: Date.now() }, 500) }); return id; },
+      gardenBuy: (k) => { const s = get(), id = uid(), g = buy(s.garden, k, starsLeft(s.player, s.garden), id); if (!g) return null; set({ garden: g }); return id; },
+      gardenMove: (id, x, y) => set({ garden: place(get().garden, id, x, y) }),
+      gardenRemove: (id) => set({ garden: remove(get().garden, id) }),
+      gardenSky: (id) => { const s = get(), g = openSky(s.garden, id, starsLeft(s.player, s.garden)); if (g) set({ garden: g }); return !!g; },
       set: (s) => set(s),
       setSettings: (s) => set({ settings: { ...get().settings, ...s } }),
       setProfile: (name, avatar) => { const n = name.trim().slice(0, 16) || 'Player', p = get().player; set({ player: { ...p, name: n, avatar }, board: get().board.map((e) => (e.player === p.id ? { ...e, name: n, avatar } : e)) }); },
@@ -79,11 +88,11 @@ export const useStore = create<State>()(
       toast: (t) => set({ toasts: [...get().toasts, { ...t, id: toastId++ }].slice(-4) }),
       dropToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
       clearBooth: () => set({ board: get().board.filter((e) => e.board !== 'booth') }),
-      reset: () => set({ player: newPlayer(uid()), board: [], theme: 'midnight', secret: false, onboarded: false, tutorials: {}, picks: {} }),
+      reset: () => set({ player: newPlayer(uid()), board: [], theme: 'midnight', secret: false, onboarded: false, tutorials: {}, picks: {}, garden: emptyGarden() }),
     }),
     {
       name: ENDLESS ? 'arcadia-endless' : 'arcadia', version: 1, storage: createJSONStorage(() => safeStorage),
-      partialize: ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty, picks }) => ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty, picks }),
+      partialize: ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty, picks, garden }) => ({ player, board, settings, theme, secret, onboarded, tutorials, difficulty, picks, garden }),
       merge: (s, c) => mergeSave(s, c as State),
     },
   ),

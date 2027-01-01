@@ -7,7 +7,7 @@ export type GameId = 'slice' | 'wings' | 'invaders' | 'blockverse' | 'serpent' |
 export interface GameMeta {
   id: GameId; name: string; place: string; country: string; year: string; lat: number; lon: number;
   color: string; deep: string; tagline: string;
-  modes: { id: string; name: string; blurb: string; seconds?: number }[];
+  modes: { id: string; name: string; blurb: string; seconds?: number ; /** When a mode scores on its own scale. */ par?: number }[];
   /** Score worth 500 of 1000 normalised points, in open play and per 90-second tour leg. */
   par: number; tourPar: number;
   steps: { title: string; text: string }[];
@@ -42,10 +42,10 @@ export const GAMES: GameMeta[] = [
   {
     id: 'wings', name: 'Paper Wings', place: 'Kyoto', country: 'Japan', year: '1797', lat: 35, lon: 135.8, color: '#e9a9bc', deep: '#30364f',
     tagline: 'The art of flight.',
-    modes: [{ id: 'journey', name: 'Journey', blurb: 'Fly as far as you can' }, { id: 'daily', name: 'Daily', blurb: 'The same course for everyone today' }, { id: 'short', name: 'Two minutes', blurb: '2:00', seconds: 120 }],
-    par: 1700, tourPar: 2000,
-    steps: [{ title: 'Tap to flap', text: 'Space, click or tap.' }, { title: 'Fold into a dart', text: 'X. Slips through the narrow slots.' }, { title: 'Open into a butterfly', text: 'C. Floats down gently.' }],
-    keys: [['fire', 'Flap'], ['special', 'Dart'], ['alt', 'Butterfly']],
+    modes: [{ id: 'adventure', name: 'Adventure', blurb: 'Power-ups, portals and events' }, { id: 'classic', name: 'Classic', blurb: 'One life, no magic', par: 45 }, { id: 'chaos', name: 'Chaos', blurb: 'Fast, and something is always happening', par: 220 }, { id: 'zen', name: 'Zen', blurb: 'Nothing can stop you, nothing is ranked' }, { id: 'hardcore', name: 'Hardcore', blurb: 'One life, no shields, no second chance', par: 80 }, { id: 'daily', name: 'Daily', blurb: 'The same flight for everyone today' }, { id: 'treasure', name: 'Treasure', blurb: '60 seconds of stars and boxes', seconds: 60, par: 260 }],
+    par: 180, tourPar: 290,
+    steps: [{ title: 'Tap to flap', text: 'Space, click or tap.' }, { title: 'Fold into a dart', text: 'X. Slips through the narrow slots.' }, { title: 'Open into a butterfly', text: 'C. Floats down gently.' }, { title: 'Use your magic', text: 'E spends a stored power-up. R wakes the phoenix.' }],
+    keys: [['fire', 'Flap'], ['special', 'Dart'], ['alt', 'Butterfly'], ['swap', 'Next form'], ['boost', 'Stored power-up'], ['ult', 'Phoenix']],
     touch: [{ a: 'special', label: 'Dart' }, { a: 'alt', label: 'Butterfly' }], pad: false,
     story: { head: 'A thousand cranes, 1797', body: ['The oldest known book on folding paper for fun was printed in Kyoto. It holds 49 ways to cut and fold linked cranes.', 'The one-button flight comes from Flappy Bird, made in Hanoi in 2013.'], link: 'One sheet, one button.', sources: [['Tokyo Metropolitan Library: Senbazuru orikata', 'https://www.library.metro.tokyo.lg.jp/portals/0/edo/tokyo_library/english/modal/index.html?d=5446'], ['Government of Japan: The Thousand Cranes of Kuwana', 'https://www.gov-online.go.jp/eng/publicity/book/hlj/html/202112/202112_06_en.html'], ['Wikipedia: Flappy Bird', 'https://www.wikipedia.org/wiki/Flappy_Bird']] },
     postcard: 'Folded this from the map. We are lost now', load: () => import('../games/wings'), world: () => import('../world/wings'), face: 'Kaisei Decol', film: 'One sheet of paper learns to fly.', meter: 'Fold',
@@ -97,7 +97,7 @@ export const GAMES: GameMeta[] = [
 ];
 /** The endless site: one mode each, and words that fit it. */
 export function makeEndless(list: GameMeta[]) {
-  const par: Record<GameId, number> = { invaders: 20000, wings: 2500, slice: 20000, blockverse: 20000, serpent: 4000, prism: 15000 };
+  const par: Record<GameId, number> = { invaders: 20000, wings: 260, slice: 20000, blockverse: 20000, serpent: 4000, prism: 15000 };
   const tip: Partial<Record<GameId, [number, { title: string; text: string }]>> = { prism: [2, { title: 'Hold the wall back', text: 'It never stops coming down.' }] };
   for (const g of list) { g.modes = [{ id: 'endless', name: 'Endless', blurb: 'One run, always harder' }]; g.par = par[g.id]; const t = tip[g.id]; if (t) g.steps[t[0]] = t[1]; if (g.id === 'prism') g.tagline = 'Hold the wall back.'; }
 }

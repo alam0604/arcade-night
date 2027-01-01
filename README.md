@@ -69,6 +69,12 @@ The observatory and the palace are full 3D models in `src/world/halls.ts`, drawn
 
 **Paper Wings.** One button to flap, and three forms to fold into. The dart is small and holds its line for a moment, then dives. The butterfly is light and drifts. Folding costs energy that comes back in crane form. The course depends only on a seed and the difficulty, so the daily flight is the same for everyone. A test searches the generated courses with the game's own physics, outlines, wind and moving gaps, and fails if a plain crane has no way through. Collisions use the drawn outline of each obstacle, not a box around it.
 
+Eight power-ups, two at a time and one in the pocket. Five pairs of them fuse. Good flying fills a ribbon that wakes the phoenix for eight seconds. Seven events change the sky, and portals lead to three bonus worlds. Shields, slow time and the rest make a flight easier, but every gap can be passed by a plain crane: `tests/flight.test.ts` searches for a path through each mode to prove it. All rules run on the fixed step from one seed, so nothing depends on the frame rate. The code is in `src/games/wings.ts` and `src/games/flight/`.
+
+Seven modes each keep their own record and ranking: Adventure, Classic, Chaos, Zen (never ranked), Hardcore, Daily and Treasure. Scores from before the power-ups are divided by ten and listed as older flights.
+
+**Origami Sanctuary** (`#/sanctuary`). Every star caught in Paper Wings can be folded into a garden of ten kinds of pieces under three skies. Pieces can be dragged, or moved with the arrow keys, and give their stars back when put away. It is saved on the device. See `src/data/garden.ts` and `src/world/garden.ts`.
+
 The bird is one square sheet. `src/world/crane.ts` holds its crease pattern once, and the crane, the dart, the butterfly and the page that shows the final score are the same 36 facets moved to other places. In `src/world/paper.ts` a builder finds the folds between facets and stores them as an attribute, so creases, pulp fibres and cut edges are drawn by one small material without line meshes. Scenery folds up from flat as it enters, in the vertex shader.
 
 ## Scoring across games

@@ -4,10 +4,10 @@ import type { SfxName } from './audio';
 export const W = 540;
 export const H = 720;
 
-export type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'alt' | 'special';
+export type Action = 'left' | 'right' | 'up' | 'down' | 'fire' | 'alt' | 'special' | 'boost' | 'ult' | 'swap';
 export type PointerKind = 'down' | 'move' | 'up';
-export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen paper, blade and so on. */ picks?: Record<string, string>; /** Fixes the course, for example for a daily flight. */ seed?: number }
-export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number; /** Raises or settles the music, for a game that has a grand moment. */ lift?: (on: boolean) => void }
+export interface GameOptions { mode: string; difficulty: 0 | 1 | 2; timeLimit?: number; /** Chosen paper, blade and so on. */ picks?: Record<string, string>; /** Things already unlocked, so a gift is never a repeat. */ owned?: string[]; /** Fixes the course, for example for a daily flight. */ seed?: number }
+export interface GameEnv { sfx: (n: SfxName) => void; quality: number; reduced: boolean; rng: () => number; /** A short buzz, where the phone has one and the player allows it. */ buzz?: (ms: number) => void; /** Raises or settles the music, for a game that has a grand moment. */ lift?: (on: boolean) => void }
 
 interface Floater { x: number; y: number; text: string; life: number; color: string; size: number }
 
@@ -36,6 +36,8 @@ export abstract class BaseGame {
   parts: Particles;
   protected floaters: Floater[] = Array.from({ length: 24 }, () => ({ x: 0, y: 0, text: '', life: 0, color: '#fff', size: 18 }));
   private floatNext = 0;
+  /** Where announcements stand on the page, and how large. */
+  protected bannerAt = 0.36; protected bannerSize = 62;
   protected banner = { text: '', sub: '', life: 0 };
 
   constructor(public opt: GameOptions, public env: GameEnv) {
@@ -90,7 +92,7 @@ export abstract class BaseGame {
   overlay(c: CanvasRenderingContext2D, P: (x: number, y: number) => [number, number], k: number, font: string) {
     c.textAlign = 'center'; this.extras(c, P, k, font);
     for (const f of this.floaters) { if (f.life <= 0) continue; let [x, y] = P(f.x, f.y); c.globalAlpha = Math.min(1, f.life * 2); if (this.soft) { c.font = `${font.includes('Forum') ? 400 : 700} ${Math.round(f.size * 1.3 * k)}px ${font}`; const half = c.measureText(f.text).width / 2 + 12, W = c.canvas.width / (c.getTransform().a || 1); x = Math.max(half, Math.min(W - half, x)); c.shadowColor = 'rgba(30,12,60,.7)'; c.shadowBlur = 9 * k; } else { c.font = `${Math.round(f.size * 1.35 * k)}px "Jersey 10", monospace`; c.lineWidth = 5 * k; c.lineJoin = 'round'; c.strokeStyle = 'rgba(10,6,24,.75)'; c.strokeText(f.text, x, y); } c.fillStyle = f.color; c.fillText(f.text, x, y); }
-    if (this.banner.life > 0) { const [x, y] = P(this.w / 2, this.h * 0.36); c.globalAlpha = Math.min(1, this.banner.life * 2); c.font = `${Math.round(44 * k)}px ${font}`; c.lineWidth = 9 * k; c.strokeStyle = 'rgba(10,6,24,.8)'; if (this.soft) { c.font = `${font.includes('Forum') ? 400 : 700} ${Math.round(62 * k)}px ${font}`; c.shadowColor = 'rgba(30,12,60,.75)'; c.shadowBlur = 22 * k; } else c.strokeText(this.banner.text, x, y); c.fillStyle = '#fff'; c.fillText(this.banner.text, x, y); if (this.banner.sub) { c.font = `600 ${Math.round(18 * k)}px "Sora Variable", sans-serif`; c.lineWidth = 6 * k; c.strokeText(this.banner.sub, x, y + 32 * k); c.fillText(this.banner.sub, x, y + 32 * k); } }
+    if (this.banner.life > 0) { let [x, y] = P(this.w / 2, this.h * this.bannerAt); c.globalAlpha = Math.min(1, this.banner.life * 2); c.font = `${Math.round(44 * k)}px ${font}`; c.lineWidth = 9 * k; c.strokeStyle = 'rgba(10,6,24,.8)'; if (this.soft) { c.font = `${font.includes('Forum') ? 400 : 700} ${Math.round(this.bannerSize * k)}px ${font}`; const W = c.canvas.width / (c.getTransform().a || 1), fit = (W - 36) / c.measureText(this.banner.text).width; x = W / 2; if (fit < 1) c.font = `${font.includes('Forum') ? 400 : 700} ${Math.floor(this.bannerSize * k * fit)}px ${font}`; c.shadowColor = 'rgba(30,12,60,.75)'; c.shadowBlur = 22 * k; } else c.strokeText(this.banner.text, x, y); c.fillStyle = '#fff'; c.fillText(this.banner.text, x, y); if (this.banner.sub) { c.font = this.soft ? `400 ${Math.round(25 * k)}px ${font}` : `600 ${Math.round(18 * k)}px "Sora Variable", sans-serif`; c.lineWidth = 6 * k; if (!this.soft) c.strokeText(this.banner.sub, x, y + 32 * k); c.fillText(this.banner.sub, x, y + 32 * k); } }
     c.globalAlpha = 1; c.shadowBlur = 0;
   }
   protected extras(_c: CanvasRenderingContext2D, _P: (x: number, y: number) => [number, number], _k: number, _f: string): void {}

@@ -26,7 +26,7 @@ function Toast({ t, drop }: { t: any; drop: (n: number) => void }) {
   useEffect(() => { if (t.kind !== 'info') audio.sfx('badge'); const x = setTimeout(() => drop(t.id), 5200); return () => clearTimeout(x); }, []);
   return <m.div layout initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 80 }} className="toast">{t.icon && <Icon id={t.icon} size={38} color="#7a2c0a" light="#fff6dd" />}<div><p className="font-bold leading-tight">{t.title}</p><p className="text-sm leading-snug">{t.text}</p></div></m.div>;
 }
-const NAMES: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up or turn', down: 'Down', fire: 'Fire, drop or dash', alt: 'Hold piece', special: 'Nova or turn back' };
+const NAMES: Record<Action, string> = { left: 'Left', right: 'Right', up: 'Up or turn', down: 'Down', fire: 'Fire, drop or dash', alt: 'Hold piece', special: 'Nova or turn back', boost: 'Use stored power-up', ult: 'Phoenix Awakening', swap: 'Change form' };
 export function Settings() {
   const S = useStore(), s = S.settings, up = S.setSettings, [bind, setBind] = useState<Action | null>(null);
   useEffect(() => { if (!bind) return; const f = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); if (e.code !== 'Escape' && !['KeyP', 'KeyF', 'KeyM'].includes(e.code)) { const k = Object.fromEntries(Object.entries(s.keys).map(([a, v]) => [a, v.filter((c) => c !== e.code)])) as typeof s.keys; k[bind] = [e.code, ...k[bind]].slice(0, 2); up({ keys: k }); } setBind(null); }; addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true); }, [bind]);
@@ -37,6 +37,7 @@ export function Settings() {
     {pick('Motion', s.motion, [['auto', 'Follow my system'], ['reduced', 'Reduced'], ['full', 'Full']], (motion) => up({ motion }))}
     {pick('Graphics', s.effects, [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], (effects) => up({ effects }))}
     <label className="flex items-center gap-3 mt-5 min-h-[44px]"><input type="checkbox" className="w-6 h-6" checked={s.leftHanded} onChange={(e) => up({ leftHanded: e.target.checked })} />Left-handed touch buttons</label>
+    <label className="flex items-center gap-3 min-h-[44px]"><input type="checkbox" className="w-6 h-6" checked={s.haptics} onChange={(e) => { up({ haptics: e.target.checked }); if (e.target.checked) navigator.vibrate?.(30); }} />Vibration on phones that have it</label>
     <h3 className="text-xl mt-7 mb-3">Keys</h3><div className="grid sm:grid-cols-2 gap-2">{(Object.keys(NAMES) as Action[]).map((a) => <div key={a} className="flex items-center justify-between gap-3"><span className="text-sm">{NAMES[a]}</span><button className={`btn small ${bind === a ? 'on' : ''}`} onClick={() => setBind(a)} aria-label={`Change key for ${NAMES[a]}`}>{bind === a ? 'Press a key' : s.keys[a].map((k) => k.replace(/^Key|^Arrow/, '')).join(' / ') || 'None'}</button></div>)}</div><button className="btn small mt-4" onClick={() => up({ keys: DEFAULT_KEYS })}>Restore default keys</button></Dialog>;
 }
 export function ProfileDialog({ first }: { first?: boolean }) {

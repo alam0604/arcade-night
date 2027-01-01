@@ -37,8 +37,8 @@ export const BOTS: Record<string, (g: any) => void> = {
     if (!t) { if (g.cutting) g.pointer('up', g.cx, g.cy); return; } const a = g.env.rng() * 6.28, x0 = t.x - Math.cos(a) * 80, y0 = t.y - Math.sin(a) * 80, x1 = t.x + Math.cos(a) * 60, y1 = t.y + Math.sin(a) * 60; if (stones.some((s: any) => segDist(s.x, s.y, x0, y0, x1, y1) < 52)) return; if (g.env.rng() < 0.45) return; g.pointer('down', x0, y0); g.pointer('move', x1, y1); g.pointer('up', x1, y1);
   },
   wings(g) {
-    if (!g.started) return g.flap(); const bx = g.dist + BIRD_X; let n: any = null; for (const q of g.gates) if (q.on && q.x + q.w / 2 > bx - 18 && (!n || q.x < n.x)) n = q;
-    const goal = n && n.x - bx < 330 ? g.gateY(n) + n.size * 0.22 : 300; if (g.y > goal && g.vy > -60) g.flap();
+    if (!g.started) return g.flap(); const bx = g.dist + BIRD_X; let n: any = null; for (const q of g.gates) if (q.on && !q.gone && q.zone === g.zone && q.x + q.w / 2 > bx - 18 && (!n || q.x < n.x)) n = q;
+    if (g.charge >= 1) g.awaken(); else if (g.powers.pocket && g.powers.rest <= 0 && n && n.x - bx < 200) g.spend(); const up = g.grav < 0 ? -1 : 1, p = n ? g.poseOf(n) : null, goal = p && n.x - bx < 330 ? p.y + up * 26 : 250 + up * 40; if (up > 0 ? g.y > goal && g.vy > -60 : g.y < goal && g.vy < 60) g.flap();
   },
   prism(g) { if (g.balls.some((b: any) => b.stuck)) g.launch(); const b = g.balls.filter((q: any) => q.vy > 0).sort((a: any, c: any) => c.y - a.y)[0]; const d = g.drops.find((q: any) => q.on && q.y > 500), x = b ? b.x + (g.env.rng() - 0.5) * g.pw * 0.5 : d?.x ?? 270; g.pointer('move', x, 0); },
 };

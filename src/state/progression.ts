@@ -11,12 +11,14 @@ export interface Player {
   games: Record<GameId, GameRecord>; totals: Record<string, number>;
   achievements: Record<string, number>; stamps: Partial<Record<GameId, number>>; postcards: Partial<Record<GameId, number>>;
   challenges: Record<string, number>; tours: TourRecord[];
+  /** Best and plays for each mode, as game:mode. */ modes: Record<string, { best: number; plays: number }>;
+  /** 2 once Paper Wings scores use the scale with one point per obstacle. */ flight: number;
 }
 export interface TourRecord { at: number; total: number; norms: Partial<Record<GameId, number>>; seconds: number; /** Short legs. Kept out of the tour ranking. */ quick?: boolean; /** How many places were visited. Older saves had five. */ stops?: number }
 
 export const emptyRecord = (): GameRecord => ({ plays: 0, best: 0, bestNorm: 0, seconds: 0, wins: 0, history: [] });
 export const newPlayer = (id: string, name = 'Player', avatar = 0): Player => ({
-  id, name, avatar, xp: 0, games: Object.fromEntries(GAMES.map((g) => [g.id, emptyRecord()])) as Player['games'], totals: {}, achievements: {}, stamps: {}, postcards: {}, challenges: {}, tours: [],
+  id, name, avatar, xp: 0, games: Object.fromEntries(GAMES.map((g) => [g.id, emptyRecord()])) as Player['games'], totals: {}, achievements: {}, stamps: {}, postcards: {}, challenges: {}, tours: [], modes: {}, flight: 2,
 });
 
 /**
@@ -56,8 +58,14 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'thousand', name: 'Thousand Wings', text: 'Pass 100 obstacles in all', icon: 'wings', test: (p) => (p.totals['wings.gates'] ?? 0) >= 100 },
   { id: 'folder', name: 'Master Folder', text: 'Pass an obstacle in all three forms in one flight', icon: 'wings', test: (_, r) => S(r, 'wings', 'x_forms') >= 3 },
   { id: 'moonlit', name: 'Moonlight Traveller', text: 'Reach the Moonlit Garden', icon: 'wings', test: (_, r) => S(r, 'wings', 'x_land') >= 4 },
-  { id: 'perfect', name: 'Perfect Flight', text: 'Pass 25 obstacles in a row without folding', icon: 'wings', test: (_, r) => S(r, 'wings', 'x_pure') >= 25 },
-  { id: 'master_paper', name: 'Paper Master', text: 'Unlock every paper and print', icon: 'wings', test: (p) => allOpen('wings', p) },
+  { id: 'perfect', name: 'Pure Crane', text: 'Pass 25 obstacles in a row without folding', icon: 'wings', test: (_, r) => S(r, 'wings', 'x_pure') >= 25 },
+  { id: 'master_paper', name: 'Paper Master', text: 'Unlock every paper, print and skin', icon: 'wings', test: (p) => allOpen('wings', p) },
+  { id: 'sky', name: 'Sky Dancer', text: 'Make 10 perfect passes in a row', icon: 'wings', test: (_, r) => S(r, 'wings', 'x_streak') >= 10 },
+  { id: 'rising', name: 'Phoenix Rising', text: 'Wake the phoenix', icon: 'wings', test: (_, r) => S(r, 'wings', 'awakenings') >= 1 },
+  { id: 'fuser', name: 'Alchemy of Flight', text: 'Discover every power-up fusion', icon: 'wings', test: (p) => ['storm', 'harvest', 'treasure', 'astral', 'rebirth'].every((f) => p.totals[`wings.fus_${f}`]) },
+  { id: 'treasurer', name: 'Treasure Master', text: 'Collect 500 golden stars', icon: 'wings', test: (p) => (p.totals['wings.stars'] ?? 0) >= 500 },
+  { id: 'dims', name: 'Dimension Traveller', text: 'Visit every bonus world', icon: 'wings', test: (p) => ['garden', 'kingdom', 'forest'].every((d) => p.totals[`wings.dim_${d}`]) },
+  { id: 'paper250', name: 'Paper Legend', text: 'Score 250 in one ranked flight', icon: 'wings', test: (_, r) => r?.game === 'wings' && ranked('wings', r.mode) && r.score >= 250 },
   { id: 'tour', name: 'Round Trip', text: 'Finish a world tour', icon: 'star', test: (p) => p.tours.length >= 1 },
   { id: 'tour3', name: 'Grand Tourist', text: 'Average 600 a stop on a grand tour', icon: 'star', test: (p) => p.tours.some((t) => !t.quick && t.total / (t.stops ?? 5) >= 600) },
   { id: 'cards', name: 'Pen Pal', text: 'Collect every postcard', icon: 'star', test: (p) => GAMES.every((g) => p.postcards[g.id]) },
@@ -66,6 +74,11 @@ export const ACHIEVEMENTS: Achievement[] = [
 ];
 /** Badges about levels, boards, modes and tours do not exist on the endless site. */
 if (ENDLESS) { const gone = new Set(['glass', 'survive', 'borrowed', 'tour', 'tour3']); for (let i = ACHIEVEMENTS.length; i--;) if (gone.has(ACHIEVEMENTS[i].id)) ACHIEVEMENTS.splice(i, 1); const say = (id: string, name: string, text: string) => Object.assign(ACHIEVEMENTS.find((a) => a.id === id)!, { name, text }); say('moonlit', 'Moonlight Traveller', 'Pass 60 obstacles in one flight'); }
+/** Paper Wings keeps a record and a ranking for every mode. Zen has neither. */
+export const SPLIT: GameId[] = ['wings'];
+export const ranked = (g: GameId, mode: string) => !(g === 'wings' && mode === 'zen');
+export const bestOf = (p: Player, g: GameId, mode: string) => (SPLIT.includes(g) ? p.modes[`${g}:${mode}`]?.best ?? 0 : p.games[g].best);
+export const parOf = (g: GameId, mode: string) => GAME[g].modes.find((m) => m.id === mode)?.par ?? GAME[g].par;
 export const plays = (p: Player) => GAMES.reduce((n, g) => n + p.games[g.id].plays, 0);
 
 export interface Challenge { id: string; game: GameId; text: string; goal: number; xp: number; read: (r: Result) => number }
@@ -79,7 +92,7 @@ const DAILY: Tpl[] = [
 ];
 const NEW_DAILY: Tpl[] = [
   ['slice', 'Slice {n} fruits in one run', [60, 90, 120], st('fruit')], ['slice', 'Set off {n} reactions', [4, 7], st('reactions')], ['slice', 'Reach an Astral Awakening', [1], st('awakenings')], ['slice', 'Slice {n} fruits in one swipe', [4, 5], st('x_swipe')],
-  ['wings', 'Fly {n} metres', [250, 400], st('x_distance')], ['wings', 'Collect {n} golden stars', [3, 5], st('stars')], ['wings', 'Thread {n} slots as a dart', [1, 2], st('slots')], ['wings', 'Pass {n} obstacles in a row without folding', [12, 20], st('x_pure')],
+  ['wings', 'Fly {n} metres', [250, 400], st('x_distance')], ['wings', 'Collect {n} golden stars', [3, 5], st('stars')], ['wings', 'Thread {n} slots as a dart', [1, 2], st('slots')], ['wings', 'Make {n} perfect passes in one flight', [8, 15], st('perfects')], ['wings', 'Wake the phoenix', [1], st('awakenings')], ['wings', 'Mix two power-ups', [1], st('fusions')], ['wings', 'Open {n} gift boxes in one flight', [1, 2], st('boxes')], ['wings', 'Pass {n} obstacles in a row without folding', [12, 20], st('x_pure')],
 ];
 DAILY.push(...NEW_DAILY);
 const WEEKLY: Tpl[] = [
@@ -103,20 +116,20 @@ export function weeklyChallenge(d: Date): Challenge { const key = weekKey(d), rn
 
 export interface Outcome { norm: number; xp: number; newBest: boolean; prevBest: number; stamp: boolean; postcard: boolean; achievements: Achievement[]; challenges: Challenge[]; levelUp: number | null }
 
-export function applyResult(p0: Player, r: Result, now: Date, par = GAME[r.game].par): { player: Player; out: Outcome } {
-  const p: Player = { ...p0, games: { ...p0.games }, totals: { ...p0.totals }, achievements: { ...p0.achievements }, stamps: { ...p0.stamps }, postcards: { ...p0.postcards }, challenges: { ...p0.challenges } };
-  const old = p.games[r.game], norm = normalize(r.score, par);
-  const newBest = !r.tour && r.score > old.best;
+export function applyResult(p0: Player, r: Result, now: Date, par = parOf(r.game, r.mode)): { player: Player; out: Outcome } {
+  const p: Player = { ...p0, games: { ...p0.games }, totals: { ...p0.totals }, achievements: { ...p0.achievements }, stamps: { ...p0.stamps }, postcards: { ...p0.postcards }, challenges: { ...p0.challenges }, modes: { ...p0.modes } };
+  const old = p.games[r.game], counts = ranked(r.game, r.mode), norm = counts ? normalize(r.score, par) : 0, key = `${r.game}:${r.mode}`, was = p.modes[key] ?? { best: 0, plays: 0 }, prev = SPLIT.includes(r.game) ? was.best : old.best;
+  const newBest = counts && !r.tour && r.score > prev; p.modes[key] = { best: newBest ? Math.max(was.best, r.score) : was.best, plays: was.plays + 1 };
   p.games[r.game] = {
     plays: old.plays + 1, seconds: old.seconds + r.seconds, wins: old.wins + (r.stats.wins ?? 0),
-    best: newBest ? r.score : old.best, bestNorm: Math.max(old.bestNorm, norm),
-    history: [...old.history, { score: r.score, norm, at: r.at }].slice(-30),
+    best: newBest ? Math.max(old.best, r.score) : old.best, bestNorm: Math.max(old.bestNorm, norm),
+    history: counts ? [...old.history, { score: r.score, norm, at: r.at }].slice(-30) : old.history,
   };
   for (const [k, v] of Object.entries(r.stats)) if (k.startsWith('x_')) p.totals[`${r.game}.${k}`] = Math.max(p.totals[`${r.game}.${k}`] ?? 0, v); else if (k !== 'length' && k !== 'balls') p.totals[`${r.game}.${k}`] = (p.totals[`${r.game}.${k}`] ?? 0) + v;
   p.totals.maxCombo = Math.max(p.totals.maxCombo ?? 0, r.maxCombo);
 
   const before = levelOf(p.xp).level;
-  let xp = 20 + Math.round(norm / 4) + (newBest && old.best > 0 ? 30 : 0);
+  let xp = 20 + Math.round(norm / 4) + (newBest && prev > 0 ? 30 : 0);
   const stamp = !p.stamps[r.game]; if (stamp) { p.stamps[r.game] = r.at; xp += 60; }
   const postcard = !p.postcards[r.game] && norm >= 500; if (postcard) { p.postcards[r.game] = r.at; xp += 60; }
   const done = [...dailyChallenges(now), weeklyChallenge(now)].filter((c) => c.game === r.game && !p.challenges[c.id] && c.read(r) >= c.goal);
@@ -124,7 +137,7 @@ export function applyResult(p0: Player, r: Result, now: Date, par = GAME[r.game]
   const got = grantAchievements(p, r.at, r); xp += got.length * 50;
   p.xp += xp;
   const after = levelOf(p.xp).level;
-  return { player: p, out: { norm, xp, newBest, prevBest: old.best, stamp, postcard, achievements: got, challenges: done, levelUp: after > before ? after : null } };
+  return { player: p, out: { norm, xp, newBest, prevBest: prev, stamp, postcard, achievements: got, challenges: done, levelUp: after > before ? after : null } };
 }
 /** Mutates p.achievements. Loops because "Arcade Master" depends on the others. */
 export function grantAchievements(p: Player, at: number, r?: Result): Achievement[] {
@@ -137,10 +150,10 @@ export function completion(p: Player) {
   return Math.round((have / (ACHIEVEMENTS.length + GAMES.length * 2)) * 100);
 }
 
-export interface BoardEntry { id: string; player: string; name: string; avatar: number; board: GameId | 'tour' | 'booth'; score: number; norm: number; at: number }
+export interface BoardEntry { id: string; player: string; name: string; avatar: number; board: GameId | 'tour' | 'booth'; score: number; norm: number; at: number; mode?: string }
 export function addEntry(list: BoardEntry[], e: BoardEntry, keep = 60): BoardEntry[] {
-  const same = [...list.filter((x) => x.board === e.board), e].sort((a, b) => b.score - a.score || a.at - b.at).slice(0, keep);
-  return [...list.filter((x) => x.board !== e.board), ...same];
+  const own = (x: BoardEntry) => x.board === e.board && (x.board === 'tour' || x.board === 'booth' || !SPLIT.includes(x.board) || x.mode === e.mode), same = [...list.filter(own), e].sort((a, b) => b.score - a.score || a.at - b.at).slice(0, keep);
+  return [...list.filter((x) => !own(x)), ...same];
 }
 /** Best normalised score per game, summed per player, out of 1,000 each. */
 export function overall(list: BoardEntry[]) {
