@@ -23,10 +23,11 @@
   },
   "devDependencies": {
     "@fontsource-variable/sora": "^6.0.2",
-    "@fontsource/berkshire-swash": "^6.0.0",
     "@fontsource/bungee": "^6.0.2",
     "@fontsource/dela-gothic-one": "^6.0.1",
     "@fontsource/jersey-10": "^6.0.1",
+    "@fontsource/marcellus": "^6.0.0",
+    "@fontsource/metamorphous": "^6.0.0",
     "@fontsource/monoton": "^6.0.0",
     "@fontsource/russo-one": "^6.0.0",
     "@tailwindcss/vite": "^4.3.5",

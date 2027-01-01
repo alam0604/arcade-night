@@ -9,7 +9,7 @@ import { ACHIEVEMENTS, addEntry, applyResult, grantAchievements, levelOf, newPla
 
 export type KeyMap = Record<Action, string[]>;
 export const DEFAULT_KEYS: KeyMap = { left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], fire: ['Space', 'Enter'], alt: ['KeyC', 'ShiftLeft'], special: ['KeyX', 'KeyZ'], boost: ['KeyE'], ult: ['KeyR'], swap: ['KeyQ'] };
-export interface Settings { master: number; sfx: number; music: number; ambienceVol: number; ambience: Ambience; muted: boolean; motion: 'auto' | 'reduced' | 'full'; effects: 'auto' | 'low' | 'medium' | 'high'; leftHanded: boolean; haptics: boolean; keys: KeyMap }
+export interface Settings { master: number; sfx: number; music: number; ambienceVol: number; ambience: Ambience; muted: boolean; motion: 'auto' | 'reduced' | 'full'; effects: 'auto' | 'low' | 'medium' | 'high'; leftHanded: boolean; haptics: boolean; /** Arrow buttons on touch screens, for those who prefer them to swipes. */ dpad: boolean; /** How the dragon's board is turned. */ view: 'angled' | 'straight' | 'mirrored'; keys: KeyMap }
 export const THEMES = [
   { id: 'midnight', name: 'Midnight', how: 'Yours from the start', c: ['#0b0824', '#8b5cff', '#3df0ff', '#ff3d9a'] },
   { id: 'sakura', name: 'Night Sakura', how: ENDLESS ? 'Earn 339 XP' : 'Reach level 3', c: ['#230a24', '#ff6fae', '#ffd1e3', '#b98cff'] },
@@ -45,7 +45,7 @@ export const safeStorage: StateStorage = {
   setItem: (k, v) => { memory.set(k, v); try { localStorage.setItem(k, v); } catch { /* memory copy is enough for this visit */ } },
   removeItem: (k) => { memory.delete(k); try { localStorage.removeItem(k); } catch { /* same */ } },
 };
-const settings0: Settings = { master: 0.8, sfx: 0.9, music: 0.5, ambienceVol: 0.4, ambience: 'off', muted: false, motion: 'auto', effects: 'auto', leftHanded: false, haptics: true, keys: DEFAULT_KEYS };
+const settings0: Settings = { master: 0.8, sfx: 0.9, music: 0.5, ambienceVol: 0.4, ambience: 'off', muted: false, motion: 'auto', effects: 'auto', leftHanded: false, haptics: true, dpad: false, view: 'angled', keys: DEFAULT_KEYS };
 let toastId = 1;
 
 /** Rebuild any missing fields, so a save from an older version still opens. */
@@ -58,6 +58,8 @@ export function mergeSave(saved: any, cur: State): State {
   // Flights from before the one-point scale keep their place, divided by ten, in a list of their own.
   const ten = (n: number) => Math.round(n / 10), past = saved.player && saved.player.flight !== 2; p.modes = p.modes ?? {}; p.flight = 2;
   if (past) { const w = p.games.wings; p.games.wings = { ...w, best: ten(w.best), history: w.history.map((q: any) => ({ ...q, score: ten(q.score) })) }; if (w.best) p.modes['wings:before'] = { best: ten(w.best), plays: w.plays }; if (Array.isArray(saved.board)) saved = { ...saved, board: saved.board.map((e: BoardEntry) => (e.board === 'wings' ? { ...e, score: ten(e.score), mode: 'before' } : e)) }; }
+  // Serpent runs from before the dragon were scored another way, so they keep a list of their own.
+  if (saved.player && saved.player.jade !== 1) { const q = p.games.serpent; if (q.best) p.modes['serpent:before'] = { best: q.best, plays: q.plays }; p.games.serpent = { ...q, best: 0 }; if (Array.isArray(saved.board)) saved = { ...saved, board: saved.board.map((e: BoardEntry) => (e.board === 'serpent' ? { ...e, mode: 'before' } : e)) }; } p.jade = 1;
   return { ...cur, ...saved, picks: saved.picks ?? {}, garden: readGarden(saved.garden), player: p, board: (Array.isArray(saved.board) ? saved.board : []).filter((e: BoardEntry) => e.board === 'tour' || e.board === 'booth' || GAMES.some((g) => g.id === e.board)), settings: { ...settings0, ...(saved.settings ?? {}), keys: { ...DEFAULT_KEYS, ...(saved.settings?.keys ?? {}) } } };
 }
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { GAMES } from '../src/data/games';
 import { BOTS } from '../src/games/bots';
 import Blockverse, { COLS, ROWS, fits, fullRows, gravity, lineScore, newGrid, removeRows, rotate } from '../src/games/blockverse';
-import Serpent, { isReverse, wrap } from '../src/games/serpent';
 import Prism, { LEVELS, buildLevel, chainMult, paddleBounce } from '../src/games/prism';
 import Invaders, { FORMATIONS, comboMult, formationPos, isBossWave } from '../src/games/invaders';
 import { nextPhase } from '../src/engine/session';
@@ -24,12 +23,6 @@ describe('Blockverse', () => {
   it('falls faster every level', () => { for (let l = 2; l < 15; l++) expect(gravity(l)).toBeLessThan(gravity(l - 1)); });
   it('deals every piece once per bag', () => { const g = new Blockverse(opt(), env(3)); const seen = [g.p, ...g.queue, ...[...g.bag].reverse()].slice(0, 7); expect(new Set(seen).size).toBe(7); });
   it('allows one hold per piece', () => { const g = new Blockverse(opt(), env()); const a = g.p; g.hold(); expect(g.holdP).toBe(a); const b = g.p; g.hold(); expect(g.p).toBe(b); g.hardDrop(); expect(g.canHold).toBe(true); });
-});
-
-describe('Serpent', () => {
-  it('wraps and refuses to reverse', () => { expect(wrap({ x: -1, y: 24 })).toEqual({ x: 17, y: 0 }); expect(isReverse(0, 2)).toBe(true); const s = new Serpent(opt(), env()); s.steer(2); expect(s.turns).toEqual([]); s.steer(1); expect(s.turns).toEqual([1]); });
-  it('grows and scores when it eats', () => { const s = new Serpent(opt(), env()); s.items = [{ x: 9, y: 17, kind: 'orb', ttl: Infinity }]; const n = s.body.length; run(s, 0.5); expect(s.score).toBeGreaterThanOrEqual(10); expect(s.body.length).toBe(n + 1); });
-  it('ends survival on the first crash', () => { const s = new Serpent(opt('survival'), env()); s.body = [{ x: 5, y: 5 }, { x: 6, y: 5 }, { x: 6, y: 4 }, { x: 5, y: 4 }, { x: 4, y: 4 }, { x: 4, y: 5 }]; s.dir = 0; run(s, 0.5); expect(s.over).toBe(true); });
 });
 
 describe('Prism Breaker', () => {

@@ -12,13 +12,13 @@ export interface Player {
   achievements: Record<string, number>; stamps: Partial<Record<GameId, number>>; postcards: Partial<Record<GameId, number>>;
   challenges: Record<string, number>; tours: TourRecord[];
   /** Best and plays for each mode, as game:mode. */ modes: Record<string, { best: number; plays: number }>;
-  /** 2 once Paper Wings scores use the scale with one point per obstacle. */ flight: number;
+  /** 2 once Paper Wings scores use the scale with one point per obstacle. */ flight: number; /** 1 once Serpent runs are kept by mode. */ jade: number;
 }
 export interface TourRecord { at: number; total: number; norms: Partial<Record<GameId, number>>; seconds: number; /** Short legs. Kept out of the tour ranking. */ quick?: boolean; /** How many places were visited. Older saves had five. */ stops?: number }
 
 export const emptyRecord = (): GameRecord => ({ plays: 0, best: 0, bestNorm: 0, seconds: 0, wins: 0, history: [] });
 export const newPlayer = (id: string, name = 'Player', avatar = 0): Player => ({
-  id, name, avatar, xp: 0, games: Object.fromEntries(GAMES.map((g) => [g.id, emptyRecord()])) as Player['games'], totals: {}, achievements: {}, stamps: {}, postcards: {}, challenges: {}, tours: [], modes: {}, flight: 2,
+  id, name, avatar, xp: 0, games: Object.fromEntries(GAMES.map((g) => [g.id, emptyRecord()])) as Player['games'], totals: {}, achievements: {}, stamps: {}, postcards: {}, challenges: {}, tours: [], modes: {}, flight: 2, jade: 1,
 });
 
 /**
@@ -46,7 +46,14 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'quad', name: 'Four Square', text: 'Clear four rows at once in Blockverse', icon: 'blockverse', test: (_, r) => S(r, 'blockverse', 'quads') >= 1 },
   { id: 'lines', name: 'Crystal Order', text: 'Clear 40 rows in one run', icon: 'blockverse', test: (_, r) => S(r, 'blockverse', 'lines') >= 40 },
   { id: 'long', name: 'Sea Dragon', text: 'Grow Serpent to length 30', icon: 'serpent', test: (_, r) => S(r, 'serpent', 'length') >= 30 },
-  { id: 'survive', name: 'Deep Breath', text: 'Last two minutes in Serpent survival', icon: 'serpent', test: (_, r) => S(r, 'serpent', 'survived') >= 120 },
+  { id: 'survive', name: 'Deep Breath', text: 'Last two minutes in Serpent Hardcore', icon: 'serpent', test: (_, r) => r?.mode === 'hardcore' && S(r, 'serpent', 'survived') >= 120 },
+  { id: 'pearl', name: 'First Pearl', text: 'Collect your first Dragon Pearl', icon: 'serpent', test: (p) => (p.totals['serpent.pearls'] ?? 0) >= 1 },
+  { id: 'guardian', name: 'Jade Guardian', text: 'Evolve into the Forest Guardian', icon: 'serpent', test: (_, r) => S(r, 'serpent', 'x_stage') >= 3 },
+  { id: 'golden', name: 'Celestial Awakening', text: 'Awaken the dragon', icon: 'serpent', test: (_, r) => S(r, 'serpent', 'awakenings') >= 1 },
+  { id: 'hunter', name: 'Treasure Hunter', text: 'Collect 100 rare treasures', icon: 'serpent', test: (p) => (p.totals['serpent.rare'] ?? 0) >= 100 },
+  { id: 'kingdoms', name: 'Kingdom Traveller', text: 'See all five kingdoms', icon: 'serpent', test: (_, r) => S(r, 'serpent', 'x_worlds') >= 5 },
+  { id: 'master100', name: 'Serpent Master', text: 'Grow to length 100', icon: 'serpent', test: (_, r) => S(r, 'serpent', 'length') >= 100 },
+  { id: 'dragonlegend', name: 'Dragon Legend', text: 'Score 25,000 in one ranked run', icon: 'serpent', test: (_, r) => r?.game === 'serpent' && ranked('serpent', r.mode) && r.score >= 25000 },
   { id: 'glass', name: 'Glazier', text: 'Clear three levels in one Prism Breaker run', icon: 'prism', test: (_, r) => S(r, 'prism', 'levels') >= 3 },
   { id: 'multi', name: 'Light Show', text: 'Keep six balls in play at once', icon: 'prism', test: (_, r) => S(r, 'prism', 'balls') >= 6 },
   { id: 'react1', name: 'First Reaction', text: 'Mix two elements in Astral Alchemy', icon: 'slice', test: (_, r) => S(r, 'slice', 'reactions') >= 1 },
@@ -74,9 +81,9 @@ export const ACHIEVEMENTS: Achievement[] = [
 ];
 /** Badges about levels, boards, modes and tours do not exist on the endless site. */
 if (ENDLESS) { const gone = new Set(['glass', 'survive', 'borrowed', 'tour', 'tour3']); for (let i = ACHIEVEMENTS.length; i--;) if (gone.has(ACHIEVEMENTS[i].id)) ACHIEVEMENTS.splice(i, 1); const say = (id: string, name: string, text: string) => Object.assign(ACHIEVEMENTS.find((a) => a.id === id)!, { name, text }); say('moonlit', 'Moonlight Traveller', 'Pass 60 obstacles in one flight'); }
-/** Paper Wings keeps a record and a ranking for every mode. Zen has neither. */
-export const SPLIT: GameId[] = ['wings'];
-export const ranked = (g: GameId, mode: string) => !(g === 'wings' && mode === 'zen');
+/** Paper Wings and Serpent keep a record and a ranking for every mode. Zen has neither. */
+export const SPLIT: GameId[] = ['wings', 'serpent'];
+export const ranked = (g: GameId, mode: string) => !(SPLIT.includes(g) && mode === 'zen');
 export const bestOf = (p: Player, g: GameId, mode: string) => (SPLIT.includes(g) ? p.modes[`${g}:${mode}`]?.best ?? 0 : p.games[g].best);
 export const parOf = (g: GameId, mode: string) => GAME[g].modes.find((m) => m.id === mode)?.par ?? GAME[g].par;
 export const plays = (p: Player) => GAMES.reduce((n, g) => n + p.games[g.id].plays, 0);
@@ -87,7 +94,7 @@ const st = (k: string) => (r: Result) => r.stats[k] ?? 0;
 const DAILY: Tpl[] = [
   ['invaders', 'Shoot down {n} invaders in one run', [60, 90, 120], st('kills')], ['invaders', 'Reach a chain of {n}', [20, 30, 40], (r) => r.maxCombo], ['invaders', 'Defeat a boss', [1], st('bosses')],
   ['blockverse', 'Clear {n} rows in one run', [15, 25, 30], st('lines')], ['blockverse', 'Clear four rows at once', [1], st('quads')], ['blockverse', 'Place {n} crystals', [60, 80], st('pieces')],
-  ['serpent', 'Eat {n} orbs in one run', [20, 30, 40], st('orbs')], ['serpent', 'Reach length {n}', [18, 24], st('length')], ['serpent', 'Catch {n} golden orbs', [2, 3], st('gold')],
+  ['serpent', 'Eat {n} fruits in one run', [30, 45, 60], st('orbs')], ['serpent', 'Reach length {n}', [18, 24], st('length')], ['serpent', 'Eat {n} golden peaches', [4, 7], st('gold')], ['serpent', 'Find {n} Dragon Pearls', [3, 5], st('pearls')], ['serpent', 'Awaken the dragon', [1], st('awakenings')], ['serpent', 'Evolve to stage {n}', [2, 3], st('x_stage')], ['serpent', 'Follow a whole treasure trail', [1], st('trails')],
   ['prism', 'Break {n} bricks in one run', [80, 120, 160], st('bricks')], ['prism', 'Catch {n} power-ups', [4, 6], st('powers')], ['prism', 'Clear {n} levels', [2], st('levels')],
 ];
 const NEW_DAILY: Tpl[] = [

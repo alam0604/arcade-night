@@ -73,15 +73,15 @@ export const GAMES: GameMeta[] = [
     postcard: 'First snow over the computing centre', load: () => import('../games/blockverse'), world: () => import('../world/blockverse'), face: 'Russo One', film: 'The machine never stops dealing.',
   },
   {
-    id: 'serpent', name: 'Serpent', place: 'The Atlantic', country: 'International', year: '1976', lat: 34, lon: -36, color: '#2be8a0', deep: '#05372f',
-    tagline: 'Eat, grow, survive.',
-    modes: [{ id: 'classic', name: 'Classic', blurb: 'Three lives' }, { id: 'survival', name: 'Survival', blurb: 'One life' }],
-    par: 3500, tourPar: 1200,
-    steps: [{ title: 'Eat the light', text: 'Eat fast to multiply.' }, { title: 'Dash', text: 'Hold fire. Orbs count double.' }, { title: 'Edges', text: 'No border: you wrap. Border: solid.' }],
-    keys: [['up', 'Up'], ['right', 'Right'], ['down', 'Down'], ['left', 'Left'], ['fire', 'Dash (hold)']],
-    touch: [{ a: 'fire', label: 'Dash' }], pad: true,
-    story: { head: 'Blockade, 1976, and Snake, 1997', body: ['Born in San Diego. Made famous by Nokia in Finland.'], link: 'San Diego to Finland.', sources: [['Wikipedia: Blockade', 'https://en.wikipedia.org/wiki/Blockade_(video_game)'], ['Nokia: Ten facts about Snake', 'https://blogs.windows.com/devices/2012/02/02/snake-charmed-10-fascinating-facts-about-the-worlds-most-popular-game/']] },
-    postcard: 'Night swim, somewhere between two shores', load: () => import('../games/serpent'), world: () => import('../world/serpent'), face: 'Berkshire Swash', film: 'Something hungry lives in the grass.',
+    id: 'serpent', name: 'Serpent', place: 'Chengdu', country: 'China', year: 'Once upon a time', lat: 30.7, lon: 104.1, color: '#7fd8ac', deep: '#183f35',
+    tagline: 'Grow. Evolve. Awaken the legend.',
+    modes: [{ id: 'adventure', name: 'Adventure', blurb: 'Five kingdoms, magic and events' }, { id: 'classic', name: 'Classic', blurb: 'Just you and the apples', par: 1400 }, { id: 'treasure', name: 'Treasure', blurb: '90 seconds of rare things', seconds: 90, par: 9000 }, { id: 'chaos', name: 'Chaos', blurb: 'Faster, wilder, never quiet', par: 16000 }, { id: 'zen', name: 'Zen', blurb: 'No edges, no end, no ranking' }, { id: 'hardcore', name: 'Hardcore', blurb: 'Fast, many stones, no second life', par: 6000 }, { id: 'daily', name: 'Daily', blurb: 'The same kingdom for everyone today' }],
+    par: 11000, tourPar: 1500,
+    steps: [{ title: 'Eat and grow', text: 'Arrows, WASD or swipe.' }, { title: 'Use your magic', text: 'Space spends the power in your pocket.' }, { title: 'Awaken', text: 'E, when the ring is full.' }],
+    keys: [['up', 'Up'], ['right', 'Right'], ['down', 'Down'], ['left', 'Left'], ['fire', 'Stored power'], ['boost', 'Awaken']],
+    touch: [], pad: false,
+    story: { head: 'Blockade, 1976, and Snake, 1997', body: ['Snake was born in San Diego as Blockade. Nokia in Finland made it famous.', 'This dragon is a new character. Its kingdoms borrow from Chinese painting, pagodas and moon gates.'], link: 'San Diego to Finland.', sources: [['Wikipedia: Blockade', 'https://en.wikipedia.org/wiki/Blockade_(video_game)'], ['Nokia: Ten facts about Snake', 'https://blogs.windows.com/devices/2012/02/02/snake-charmed-10-fascinating-facts-about-the-worlds-most-popular-game/']] },
+    postcard: 'Met a dragon. Small, hungry, very polite', load: () => import('../games/serpent'), world: () => import('../world/serpent'), face: 'Marcellus', film: 'Something small has hatched by the pond.',
   },
   {
     id: 'prism', name: 'Prism Breaker', place: 'California', country: 'United States', year: '1976', lat: 37.3, lon: -121.9, color: '#ff8a3d', deep: '#4a1259',
@@ -97,7 +97,7 @@ export const GAMES: GameMeta[] = [
 ];
 /** The endless site: one mode each, and words that fit it. */
 export function makeEndless(list: GameMeta[]) {
-  const par: Record<GameId, number> = { invaders: 20000, wings: 260, slice: 20000, blockverse: 20000, serpent: 4000, prism: 15000 };
+  const par: Record<GameId, number> = { invaders: 20000, wings: 260, slice: 20000, blockverse: 20000, serpent: 15000, prism: 15000 };
   const tip: Partial<Record<GameId, [number, { title: string; text: string }]>> = { prism: [2, { title: 'Hold the wall back', text: 'It never stops coming down.' }] };
   for (const g of list) { g.modes = [{ id: 'endless', name: 'Endless', blurb: 'One run, always harder' }]; g.par = par[g.id]; const t = tip[g.id]; if (t) g.steps[t[0]] = t[1]; if (g.id === 'prism') g.tagline = 'Hold the wall back.'; }
 }

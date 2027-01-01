@@ -23,7 +23,7 @@ Deadline: 12 January 2027, 11:00 Pacific. That is 13 January, 00:30 in India.
 
 ## Text description (draft)
 
-ARCADIA turns any laptop into a self-running event machine. A visitor walks up, enters three initials and plays five short games from five places: Queensland, Kyoto, Tokyo, the Atlantic and California. Under five minutes later they have one score out of 5,000 and a place on the booth's board. Then the machine resets itself for the next person.
+ARCADIA turns any laptop into a self-running event machine. A visitor walks up, enters three initials and plays five short games from five places: Queensland, Kyoto, Tokyo, Chengdu and California. Under five minutes later they have one score out of 5,000 and a place on the booth's board. Then the machine resets itself for the next person.
 
 Outside the booth it is a full arcade, with longer modes, challenges, badges and a passport that tells the true story behind each game.
 

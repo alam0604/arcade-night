@@ -1,7 +1,7 @@
 /** Simple autoplayers. Used by the tests to play full games headlessly and to calibrate scoring pars. */
 import type { BaseGame } from '../engine/base';
 import { COLS, ROWS, cellsOf, fits, fullRows, type Grid } from './blockverse';
-import { DX, DY, GH, GW, isReverse, wrap, type Dir } from './serpent';
+import { BODY, CELLS, GUARD, ROCK, isReverse, type Dir } from './jade/board';
 import { segDist } from './slice';
 import { BIRD_X } from './wings';
 
@@ -25,12 +25,9 @@ export const BOTS: Record<string, (g: any) => void> = {
     if (g.rot !== best.rot) g.turn(1); else if (g.x < best.x) { if (!g.move(1)) g.hardDrop(); } else if (g.x > best.x) { if (!g.move(-1)) g.hardDrop(); } else g.hardDrop();
   },
   serpent(g) {
-    if (g.turns.length) return; const h = g.body[0], food = g.items.find((i: any) => i.kind === 'orb'); if (!food) return;
-    const bad = (p: any) => g.blocked(p) || g.body.some((b: any, i: number) => i < g.body.length - 1 && b.x === p.x && b.y === p.y) || g.jellies.some((j: any) => Math.abs(j.x - p.x) + Math.abs(j.y - p.y) < 2);
-    const key = (p: any) => p.y * GW + p.x, seen = new Map<number, Dir>(), q: any[] = []; const step = (p: any, d: Dir) => { const n = { x: p.x + DX[d], y: p.y + DY[d] }; return g.walls.edge ? n : wrap(n); };
-    for (const d of [0, 1, 2, 3] as Dir[]) { if (isReverse(g.dir, d)) continue; const n = step(h, d); if (!bad(n) && !seen.has(key(n))) { seen.set(key(n), d); q.push(n); } }
-    let pick: Dir | null = q.length ? seen.get(key(q[0]))! : null; for (let i = 0; i < q.length && i < GW * GH; i++) { const p = q[i]; if (p.x === food.x && p.y === food.y) { pick = seen.get(key(p))!; break; } for (const d of [0, 1, 2, 3] as Dir[]) { const n = step(p, d); if (!bad(n) && !seen.has(key(n))) { seen.set(key(n), seen.get(key(p))!); q.push(n); } } }
-    if (pick !== null) g.steer(pick);
+    if (g.turns.length) return; if (g.charge >= 1) g.awaken(); else if (g.magic.ready && !g.realm) g.spend(); const B = g.board, hard = ROCK | GUARD | BODY, seen = new Int8Array(CELLS).fill(-1), q: number[] = [], want = (c: number) => g.p.itemAt[c] >= 0, open: [Dir, number][] = [];
+    for (const d of [0, 1, 2, 3] as Dir[]) { if (isReverse(g.p.moved, d) || g.block(d)) continue; const n = B.next(g.head, d, g.wrap); if (n >= 0) open.push([d, B.mask[n] & hard ? 0 : B.flood(n, hard, g.wrap)]); } if (!open.length) return; const most = Math.max(...open.map((o) => o[1])), ok = open.filter((o) => o[1] >= Math.min(most, g.body.length + 4));
+    for (const [d] of ok) { const n = B.next(g.head, d, g.wrap); if (seen[n] < 0) { seen[n] = d; q.push(n); } } let pick = ok[0][0]; for (let i = 0; i < q.length; i++) { const c = q[i]; if (want(c)) { pick = seen[c] as Dir; break; } for (const d of [0, 1, 2, 3] as Dir[]) { const n = B.next(c, d, g.wrap); if (n >= 0 && seen[n] < 0 && !(B.mask[n] & hard)) { seen[n] = seen[c]; q.push(n); } } } g.steer(pick);
   },
   slice(g) {
     const bad = (k: string) => k === 'curse' || k === 'hole', stones = g.fruit.filter((f: any) => f.on && f.wait <= 0 && bad(f.kind)); let t: any = null; for (const f of g.fruit) if (f.on && f.wait <= 0 && !bad(f.kind) && f.y < 640 && f.vy > -260 && (!t || f.y > t.y)) t = f;

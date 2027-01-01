@@ -6,7 +6,7 @@ Six arcade games from six places, rebuilt from scratch and joined into one trip 
 | --- | --- | --- |
 | Neon Invaders | Tokyo | Space Invaders, 1978 |
 | Blockverse | Moscow | Tetris, 1984 |
-| Serpent | The Atlantic (San Diego to Finland) | Blockade, 1976, and Nokia's Snake, 1997 |
+| Serpent | Chengdu | Blockade, 1976, and Nokia's Snake, 1997, retold with a jade dragon |
 | Prism Breaker | California | Breakout, 1976 |
 | Astral Alchemy | Queensland | Fruit Ninja, 2010 (Brisbane) |
 | Paper Wings | Kyoto | The oldest known book of recreational origami, 1797, and Flappy Bird, 2013 |
@@ -15,7 +15,7 @@ Each game is played inside its own 3D world, built in code with Three.js:
 
 - **Neon Invaders**: a rainy voxel Tokyo on dark water, with a pagoda, a cherry tree and Mount Fuji behind.
 - **Blockverse**: a puzzle machine with working dials and gears, among constructivist towers and space-age monuments.
-- **Serpent**: a floating forest island with a running stream, day and night, and a serpent with a face.
+- **Serpent**: a miniature kingdom on a floating island. It becomes forest, autumn, twilight, winter and heaven while you play, and a small jade dragon grows through four ages.
 - **Prism Breaker**: glass bricks in a 1980s arcade hall that opens onto a striped sunset.
 - **Astral Alchemy**: a candlelit observatory adrift among galaxies, whose walls dissolve into a palace above the clouds.
 - **Paper Wings**: a world of cut and folded paper seen straight on. Sakura Valley, the Paper Village, the Floating Kingdom and the Moonlit Garden, each sheet dropping a shadow on the one behind it.
@@ -67,6 +67,10 @@ npm run build:single  # one self-contained HTML file in dist-single/
 
 The observatory and the palace are full 3D models in `src/world/halls.ts`, drawn once when the world opens and kept as textures, so detail and shadows there cost nothing during play. Only what moves is drawn live: rings, books, bottles, crystals, fruit and light. Every fruit half exists from the start and is reused. All gems share one material in `src/world/gems.ts`, which fakes refraction and paints each interior in the shader.
 
+**Serpent, Rise of the Jade Dragon.** The rules live on a grid of whole numbers and know nothing about drawing (`src/games/serpent.ts`, `src/games/jade/`). The body is a ring buffer, each cell counts how many parts lie on it, and a list of free cells is kept up to date, so a turn costs the same at any length and food never needs random retries. Turning solid again after a ghost power waits until there is room. Portals, rebirth and the bonus worlds always leave a legal next step. `tests/jade.test.ts` compares the fast bookkeeping with a slow recount while bots play all modes.
+
+The dragon on screen is one mesh. Each cell of the body is a copy of a short straight pipe that the graphics card bends along the path, so neighbours meet exactly and no geometry is rebuilt (`src/world/jade/tube.ts`). Five kingdoms share one island; only colours, light and the things around the board change. On medium quality it takes about 75 draw calls and 95,000 triangles, or 125,000 with a dragon of 210 cells, shadows included.
+
 **Paper Wings.** One button to flap, and three forms to fold into. The dart is small and holds its line for a moment, then dives. The butterfly is light and drifts. Folding costs energy that comes back in crane form. The course depends only on a seed and the difficulty, so the daily flight is the same for everyone. A test searches the generated courses with the game's own physics, outlines, wind and moving gaps, and fails if a plain crane has no way through. Collisions use the drawn outline of each obstacle, not a box around it.
 
 Eight power-ups, two at a time and one in the pocket. Five pairs of them fuse. Good flying fills a ribbon that wakes the phoenix for eight seconds. Seven events change the sky, and portals lead to three bonus worlds. Shields, slow time and the rest make a flight easier, but every gap can be passed by a plain crane: `tests/flight.test.ts` searches for a path through each mode to prove it. All rules run on the fixed step from one seed, so nothing depends on the frame rate. The code is in `src/games/wings.ts` and `src/games/flight/`.
@@ -96,7 +100,7 @@ The game class stays the only source of truth. A `World` reads it once per frame
 
 Graphics can be set to Low, Medium, High or Auto. Auto starts from the device and then adjusts: it lowers resolution first, then bloom, then shadows, and climbs back when there is room.
 
-Cultural notes: signs use real words (遊 play, 夜市 night market, 桜 cherry, ИГРА game). The Soviet world draws on constructivist posters, Shukhov's lattice towers and early satellites, and uses no party or state symbols. The serpent is a friendly creature of its own, not a depiction of any deity.
+Cultural notes: signs use real words (遊 play, 夜市 night market, 桜 cherry, ИГРА game). The Soviet world draws on constructivist posters, Shukhov's lattice towers and early satellites, and uses no party or state symbols. The jade dragon is a new character, not a depiction of any deity. Its kingdoms borrow from Chinese painting, pagodas and moon gates.
 
 ## Structure
 
