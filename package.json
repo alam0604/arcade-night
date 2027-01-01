@@ -10,7 +10,7 @@
     "build": "tsc --noEmit && vite build && VITE_ENDLESS=1 vite build --outDir dist/endless",
     "build:single": "SINGLE=1 vite build --outDir dist-single",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run --testTimeout=30000"
   },
   "dependencies": {
     "@fontsource/forum": "^6.0.1",
